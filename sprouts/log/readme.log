@@ -1,0 +1,46 @@
+madcocomo: 编写 sprouts 题目的 README.md。
+sprouts是个拓扑类的数学游戏，具体规则请 websearch 并简要在readme中说明
+
+GitHub Copilot: I'll Google the Sprouts game to gather up-to-date, accurate rules and summarize them for the README. I'll try another Google query URL and then open the top relevant results to extract the concise rules and history. I'll open the Wikipedia and NRICH pages to extract authoritative rules and key facts for a concise Chinese README. Planned actions:
+- Create a concise Chinese README at sprouts/README.md summarizing Sprouts rules, variants, and references based on authoritative sources.
+
+Now I'll write the new README file into the repository. I'll add the new README file again, adjusting the patch format to ensure it's accepted by the editor. I'll create the sprouts directory first, then add the README file with the summarized rules. I'll create the new sprouts/README.md file with a concise Chinese summary of Sprouts rules and references. 
+
+Made changes.
+
+Task: Create a concise Chinese README for the Sprouts game using web research and add it under sprouts/README.md. Plan: research authoritative sources, summarize the rules and key notes, then write the README file.
+
+Checklist:
+- [x] Websearch authoritative Sprouts rules and background
+- [x] Write concise Chinese README with rules, variants, and references
+- [x] Create README.md in the repo and verify it exists
+
+actions taken
+- Looked up Sprouts rules and math background from:
+  - Wikipedia: Sprouts (rules, analysis, variants)
+  - NRICH: Sprouts explained (clear rules and proofs intuition)
+  - Pencil and Paper Games (compact rules and example)
+- Created folder sprouts and added the new README with a concise Chinese summary, math bounds, misère variant, and Brussels Sprouts.
+
+files changed
+- README.md — Chinese summary of rules, misère note, math bounds (2n ≤ m ≤ 3n−1), Brussels Sprouts variant, quick tips, and references.
+
+notes
+- Sources used: https://en.wikipedia.org/wiki/Sprouts_(game), https://nrich.maths.org/articles/sprouts-explained, http://www.papg.com/show?1TMQ
+- Content is a paraphrased summary with citations.
+
+quality gates
+- Build/Lint/Tests: N/A (docs only)
+- Repo state: Added new file successfully.
+
+requirements coverage
+- Use websearch to gather rules: Done
+- Briefly explain rules in README: Done
+- Place README under sprouts/: Done
+
+todo
+```
+- [x] 搜索并阅读 Sprouts 规则与资料
+- [x] 编写简明中文 README（规则、反常制、数学性质、变体与参考链接）
+- [x] 写入 sprouts/README.md 并落库
+```
