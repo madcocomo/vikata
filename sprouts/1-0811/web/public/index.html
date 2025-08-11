@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprouts Scaffold</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Sprouts Scaffold</h1>
+    </header>
+
+    <section class="controls">
+      <label>
+        房间号:
+        <input id="roomInput" value="demo" />
+      </label>
+      <button id="joinBtn">加入房间</button>
+      <span id="status"></span>
+    </section>
+
+    <section class="toolbar">
+      <button id="endTurnBtn" disabled>结束回合</button>
+      <span id="turnInfo">未加入房间</span>
+    </section>
+
+    <main>
+      <canvas id="board" width="960" height="540"></canvas>
+    </main>
+
+    <footer>
+      <p>当前仅提供多人连接与画布同步基础。未实现 Sprouts 规则。</p>
+    </footer>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/main.js" type="module"></script>
+  </body>
+</html>
