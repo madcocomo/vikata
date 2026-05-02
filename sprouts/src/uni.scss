@@ -1,0 +1,32 @@
+$paper-bg: #f7eedc;
+$paper-dark: #dfcfad;
+$ink-black: #1f2933;
+$ink-blue: #2f5d8c;
+$ink-red: #b9533f;
+$muted-text: #65727f;
+
+page {
+  min-height: 100%;
+  background: $paper-bg;
+  color: $ink-black;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+}
+
+.paper-panel {
+  background: rgba(255, 251, 241, 0.88);
+  border: 2rpx solid $paper-dark;
+  border-radius: 24rpx;
+  box-shadow: 0 10rpx 20rpx rgba(68, 52, 28, 0.08);
+}
+
+.ink-button {
+  border: 2rpx solid $ink-black;
+  border-radius: 999rpx;
+  background: #fff7e6;
+  color: $ink-black;
+  font-weight: 700;
+}
+
+.muted-text {
+  color: $muted-text;
+}

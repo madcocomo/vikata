@@ -1,0 +1,37 @@
+{
+  "name": "sprouts-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:h5": "uni -p h5",
+    "build:h5": "uni build -p h5",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "build:cloud": "node scripts/build-cloudfunctions.mjs",
+    "verify": "npm test && npm run typecheck && npm run build:cloud && npm run build:mp-weixin"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5000820260430001",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5000820260430001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5000820260430001",
+    "pinia": "latest",
+    "vue": "latest"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "latest",
+    "@dcloudio/uni-cli-shared": "3.0.0-alpha-5000820260430001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000820260430001",
+    "@vitejs/plugin-vue": "latest",
+    "@types/node": "latest",
+    "@vue/tsconfig": "latest",
+    "esbuild": "latest",
+    "sass": "latest",
+    "typescript": "latest",
+    "vite": "latest",
+    "vitest": "latest",
+    "vue-tsc": "latest"
+  }
+}

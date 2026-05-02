@@ -1,0 +1,19 @@
+{
+  "name": "Sprouts",
+  "appid": "",
+  "description": "Sprouts 芽点游戏微信小程序 v1。请在本地配置真实 appid 和 CloudBase envId，勿提交密钥。",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "postcss": true,
+      "minified": true
+    },
+    "usingComponents": true,
+    "cloudfunctionRoot": "cloudfunctions/dist/"
+  }
+}

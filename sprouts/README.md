@@ -44,3 +44,64 @@ Sprouts 是一种由 John H. Conway 与 Michael S. Paterson 在 20 世纪 60 年
   - http://www.papg.com/show?1TMQ
 
 注：本 README 为对公开资料的中文归纳与转述，建议查阅上述链接获取更完整的背景与证明。
+
+## v1 微信小程序实现
+
+本目录现在包含一个 uni-app + Vue 3 + TypeScript 的 Sprouts 微信小程序实现，v1 固定 3 个初始点，支持：
+
+- 人机对战入口与本地启发式 AI。
+- 好友房间入口、房间码/分享路径、CloudBase 云函数源码。
+- Canvas 自由拖线、端点吸附、当前线重画/失败重试。
+- 共享 `src/core` 规则引擎：几何校验、度数校验、落子应用、自动胜负判断、AI 候选生成。
+- 云函数 `submitMove` 复用同一套规则做服务端权威校验。
+
+### 安装与本地验证
+
+```bash
+npm install
+npm test
+npm run typecheck
+npm run build:cloud
+npm run build:mp-weixin
+# 或一次性运行
+npm run verify
+```
+
+常用脚本：
+
+| 脚本 | 用途 |
+|---|---|
+| `npm test` | 运行 Vitest 单元测试。 |
+| `npm run typecheck` | 运行 `vue-tsc --noEmit` 类型检查。 |
+| `npm run build:cloud` | 将 `cloudfunctions/src/*` 打包到 `cloudfunctions/dist/*`。 |
+| `npm run build:mp-weixin` | 构建微信小程序产物到 `dist/build/mp-weixin`。 |
+| `npm run dev:mp-weixin` | 启动微信小程序开发构建；长时间运行时建议放入 tmux。 |
+
+### 微信/CloudBase 配置
+
+仓库不会提交真实 appid、CloudBase envId 或密钥。首次联调在线房间前需要本地配置：
+
+1. 在 `src/manifest.json` 的 `mp-weixin.appid` 中填入本地开发用 appid（不要提交真实值）。
+2. 在 `src/services/cloudInit.ts` 本地填入或注入 CloudBase envId（不要提交真实值）。
+3. 运行 `npm run build:cloud`，用微信开发者工具上传 `cloudfunctions/dist` 下的云函数。
+4. 确认云数据库存在 `rooms` 集合。
+5. 使用两个微信开发者工具账号/设备测试创建房间、分享加入、轮流提交走法。
+
+### 代码结构
+
+```text
+src/core/                  纯 TypeScript 规则、几何、AI，可被前端和云函数复用
+src/services/              本地对局、CloudBase、授权与分享服务
+src/stores/                Pinia 玩家、房间、棋局状态
+src/components/            棋盘 Canvas、玩家标识、结果弹窗、调试层
+src/pages/                 首页、房间页、棋局页
+cloudfunctions/src/        CloudBase 云函数 TypeScript 源码
+scripts/build-cloudfunctions.mjs  云函数 esbuild 打包脚本
+tests/                     core/service/cloud function 单元测试
+```
+
+### v1 已知限制
+
+- 合法走法可用性检测采用工程化网格/候选路径搜索，不是完整拓扑证明器。
+- 在线对战需要开发者本地配置 appid/envId 后才能在微信开发者工具或真机验证。
+- v1 不包含随机匹配、历史战绩、复盘、反常制或可选初始点数。
