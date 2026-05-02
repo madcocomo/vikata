@@ -1,0 +1,336 @@
+[
+  {
+    "id": 1,
+    "name": "Tutorial",
+    "size": 5,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 180 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "corner", "rotation": 270 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 1, "isFixed": true }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 }
+      ]
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Two Pairs",
+    "size": 5,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "corner", "rotation": 270 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 270, "endpointId": 2, "isFixed": true }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "straight", "rotation": 90 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 1, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 2, "isFixed": true }
+      ]
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Cross Paths",
+    "size": 6,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 2, "isFixed": true }
+      ],
+      [
+        { "type": "corner", "rotation": 270 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 180 },
+        { "type": "straight", "rotation": 90 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "corner", "rotation": 270 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 2, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 1, "isFixed": true }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "empty", "rotation": 0 }
+      ]
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Three Pairs",
+    "size": 6,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 270, "endpointId": 3, "isFixed": true },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 180 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 180 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 1, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 2, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 3, "isFixed": true }
+      ]
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Challenge",
+    "size": 7,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 4, "isFixed": true },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "corner", "rotation": 270 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 180 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 2, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 4, "isFixed": true }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 1, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 3, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 5, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 2, "isFixed": true }
+      ]
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Expert",
+    "size": 7,
+    "grid": [
+      [
+        { "type": "numbered_endpoint", "rotation": 90, "endpointId": 1, "isFixed": true },
+        { "type": "straight", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 270, "endpointId": 5, "isFixed": true },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "corner", "rotation": 270 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 0 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "straight", "rotation": 90 },
+        { "type": "corner", "rotation": 270 },
+        { "type": "empty", "rotation": 0 }
+      ],
+      [
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 180 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 2, "isFixed": true },
+        { "type": "corner", "rotation": 180 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "corner", "rotation": 180 },
+        { "type": "empty", "rotation": 0 },
+        { "type": "straight", "rotation": 0 }
+      ],
+      [
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 1, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 3, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 0, "endpointId": 4, "isFixed": true },
+        { "type": "empty", "rotation": 0 },
+        { "type": "numbered_endpoint", "rotation": 180, "endpointId": 5, "isFixed": true }
+      ]
+    ]
+  }
+]

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connect-Link - Puzzle Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-container">
+    <header>
+      <h1>Connect-Link</h1>
+      <div id="game-stats">
+        <span id="level-display">Level: 1</span>
+        <span id="moves-display">Moves: 0</span>
+      </div>
+    </header>
+
+    <div id="game-canvas-container">
+      <canvas id="game-canvas"></canvas>
+    </div>
+
+    <div id="controls">
+      <button id="reset-btn" class="btn">Reset</button>
+      <button id="prev-btn" class="btn">Previous</button>
+      <button id="next-btn" class="btn">Next</button>
+      <button id="hint-btn" class="btn">Hint</button>
+    </div>
+
+    <div id="level-selector" class="hidden">
+      <h2>Select Level</h2>
+      <div id="level-list"></div>
+    </div>
+  </div>
+
+  <div id="win-overlay" class="hidden">
+    <div class="overlay-content">
+      <h2>Congratulations!</h2>
+      <p>You completed the level!</p>
+      <button id="next-level-btn" class="btn btn-primary">Next Level</button>
+    </div>
+  </div>
+
+  <script type="module" src="main.ts"></script>
+</body>
+</html>
