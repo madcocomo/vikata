@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { outerBoundaryReachableDraft, outerBoundaryReachableState } from '../fixtures/gameStates'
 
 describe('rules public contract', () => {
   test('exposes a stable facade for create, validate, apply, and availability queries', async () => {
@@ -27,5 +28,18 @@ describe('rules public contract', () => {
     expect(next.currentTurn).toBe('white')
     expect(next.nodes).toHaveLength(4)
     expect(rules.sproutsRules.hasLegalMove(next).available).toBe(true)
+  })
+
+  test('treats outer-boundary reachability as legal availability through the public facade', async () => {
+    const rules = (await import('@/rules')) as Record<string, any>
+    expect(rules.sproutsRules).toBeTypeOf('object')
+    if (typeof rules.sproutsRules !== 'object' || rules.sproutsRules === null) return
+
+    const state = outerBoundaryReachableState()
+    const draft = outerBoundaryReachableDraft()
+
+    expect(rules.sproutsRules.validateMoveDraft(state, draft)).toEqual({ ok: true })
+    expect(rules.sproutsRules.hasLegalMove(state).available).toBe(true)
+    expect(rules.sproutsRules.finishTurnOrDetectWinner(state).status).toBe('playing')
   })
 })

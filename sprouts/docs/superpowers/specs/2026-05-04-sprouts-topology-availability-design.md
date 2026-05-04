@@ -89,9 +89,10 @@
 从 `GameState` 派生一个内部嵌入表示：
 
 1. 以棋盘矩形边界作为显式外框；
-2. 将每条 stroke 在 sprout 点处显式切分为两段；
-3. 将 polyline 的折点保留为嵌入辅助顶点；
-4. 生成一个平面直线图（planar embedded segment graph）。
+2. 对距离棋盘边界不足端点净空的芽点，增加内部“边界附着”连接，把该芽点视作与对应边界连通，避免把实际上已被边界封死的窄缝误判为可绕行；
+3. 将每条 stroke 在 sprout 点处显式切分为两段；
+4. 将 polyline 的折点保留为嵌入辅助顶点；
+5. 生成一个平面直线图（planar embedded segment graph）。
 
 这样可把“曲线”转化为**已知平面嵌入**，用于后续 face / region 分析。
 

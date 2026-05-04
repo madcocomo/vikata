@@ -1,6 +1,6 @@
 import { applyMove, createInitialGameState, finishTurnOrDetectWinner, otherSide, validateMoveDraft, type GameState, type MoveDraft, type PlayerSide, type ValidationResult } from '@/rules'
 import type { GameSession, SessionAiAnimation, SessionPhase, SessionSnapshot, SubmitDraftResult } from '../contracts/session'
-import { applyAIMoveDraft, getAIMoveDraft } from '../ai/driver'
+import { applyAIMoveDraft, resolveAIMoveDraft } from '../ai/driver'
 import type { SelectAIOptions } from '../ai/selectMove'
 
 export interface CreateLocalAiSessionOptions extends SelectAIOptions {
@@ -63,16 +63,25 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
   }
 
   async function playAiTurn() {
-    const draft = getAIMoveDraft(snapshot.state, options)
-    if (!draft) {
+    const resolved = resolveAIMoveDraft(snapshot.state, options)
+    if (resolved.status === 'no-move') {
       const state = finishTurnOrDetectWinner(snapshot.state)
-      commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), aiAnimation: createEmptyAnimation() })
+      commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', aiAnimation: createEmptyAnimation() })
+      return
+    }
+    if (resolved.status === 'synthesis-failed') {
+      commit({
+        ...snapshot,
+        phase: resolvePhase(snapshot.state, humanSide),
+        errorMessage: 'AI 无法为当前可行动作生成代表性走法',
+        aiAnimation: createEmptyAnimation()
+      })
       return
     }
 
-    await animateAIMove(draft)
+    await animateAIMove(resolved.draft)
     if (disposed) return
-    const state = applyAIMoveDraft(snapshot.state, draft)
+    const state = applyAIMoveDraft(snapshot.state, resolved.draft)
     commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', aiAnimation: createEmptyAnimation() })
   }
 

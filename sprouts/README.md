@@ -52,7 +52,7 @@ Sprouts 是一种由 John H. Conway 与 Michael S. Paterson 在 20 世纪 60 年
 - 人机对战入口、本地启发式 AI 与统一 `GameSession` 对局契约。
 - 好友房间入口、房间码/分享路径、CloudBase 云函数源码。
 - Canvas 自由拖线、端点吸附、当前线重画/失败重试。
-- 纯 `src/rules` 规则引擎：几何校验、度数校验、落子应用、自动胜负判断。
+- 纯 `src/rules` 规则引擎：拓扑可行动作判定、具体折线几何校验、度数校验、落子应用、自动胜负判断。
 - `src/rendering` 棋盘渲染与输入映射模块，独立于 Pinia / CloudBase / 对局编排。
 - `src/interaction` 本地 AI、在线房间客户端、共享 DTO / reason contract，以及本地/在线 `GameSession` 实现。
 - 云函数 `submitMove` 复用 `src/rules` 与 `src/interaction/contracts` 做服务端权威校验。
@@ -117,6 +117,7 @@ tests/                     architecture / contracts / integration / cloudfunctio
 
 ### v1 已知限制
 
-- 合法走法可用性检测采用工程化网格/候选路径搜索，不是完整拓扑证明器。
+- 终局判定与 `hasLegalMove()` 已改为基于拓扑可连接性，不再把候选折线搜索当作“是否存在合法走法”的证明。
+- AI 的代表性走法生成仍是工程化路径合成；若拓扑上仍有合法走法但当前合成器无法产出具体 `MoveDraft`，会显式报出 AI 错误而不是误判终局。
 - 在线对战需要开发者本地配置 appid/envId 后才能在微信开发者工具或真机验证。
 - v1 不包含随机匹配、历史战绩、复盘、反常制或可选初始点数。

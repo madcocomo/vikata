@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { findLegalMove, hasLegalMove, validateMoveDraft } from '@/rules'
-import { degreeDeadState, freshState, oneLivePairSeparatedByBarrierState } from '../fixtures/gameStates'
+import { findLegalMove, finishTurnOrDetectWinner, hasLegalMove, validateMoveDraft } from '@/rules'
+import {
+  degreeDeadState,
+  freshState,
+  oneLivePairSeparatedByBarrierState,
+  outerBoundaryReachableDraft,
+  outerBoundaryReachableState
+} from '../fixtures/gameStates'
 
 describe('legal move availability', () => {
   test('fresh board has a legal move and returned candidate validates', () => {
@@ -18,5 +24,13 @@ describe('legal move availability', () => {
 
   test('reports unavailable when the only live pair is separated by an obstacle', () => {
     expect(hasLegalMove(oneLivePairSeparatedByBarrierState()).available).toBe(false)
+  })
+
+  test('keeps the game alive when the only live pair can still route around the outer boundary', () => {
+    const state = outerBoundaryReachableState()
+
+    expect(validateMoveDraft(state, outerBoundaryReachableDraft())).toEqual({ ok: true })
+    expect(hasLegalMove(state).available).toBe(true)
+    expect(finishTurnOrDetectWinner(state).status).toBe('playing')
   })
 })

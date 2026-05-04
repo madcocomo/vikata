@@ -1,9 +1,20 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { generateAICandidates } from '@/interaction/ai/candidates'
 import { scoreAIMove } from '@/interaction/ai/scoring'
 import { selectAIMove } from '@/interaction/ai/selectMove'
-import { validateMoveDraft } from '@/rules'
-import { degreeDeadState, finalPairState, finalPairWinningDraft, freshState } from '../fixtures/gameStates'
+import { hasLegalMove, validateMoveDraft } from '@/rules'
+import {
+  degreeDeadState,
+  finalPairState,
+  finalPairWinningDraft,
+  freshState,
+  outerBoundaryReachableState
+} from '../fixtures/gameStates'
+
+afterEach(() => {
+  vi.resetModules()
+  vi.doUnmock('@/interaction/ai/selectMove')
+})
 
 describe('heuristic AI', () => {
   test('generates only legal candidates on a fresh board', () => {
@@ -23,6 +34,28 @@ describe('heuristic AI', () => {
     const second = selectAIMove(freshState(), { rng: () => 0.25 })
 
     expect(first).toEqual(second)
+  })
+
+  test('outer-boundary regression still yields at least one AI candidate', () => {
+    const state = outerBoundaryReachableState()
+    const candidates = generateAICandidates(state)
+
+    expect(hasLegalMove(state).available).toBe(true)
+    expect(candidates.length).toBeGreaterThan(0)
+    expect(selectAIMove(state, { rng: () => 0 })).not.toBeNull()
+  })
+
+  test('reports synthesis failure separately from a true no-move state', async () => {
+    vi.doMock('@/interaction/ai/selectMove', () => ({ selectAIMove: () => null }))
+    const { applyAIMove } = await import('@/interaction/ai/driver')
+    const state = outerBoundaryReachableState()
+
+    expect(hasLegalMove(state).available).toBe(true)
+    expect(applyAIMove(state, { rng: () => 0 })).toMatchObject({
+      draft: null,
+      state: expect.objectContaining({ status: 'playing' }),
+      status: 'synthesis-failed'
+    })
   })
 
   test('immediate winning move scores above a neutral opening move', () => {
