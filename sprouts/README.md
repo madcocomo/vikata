@@ -113,6 +113,7 @@ tests/                     architecture / contracts / integration / cloudfunctio
 - `src/app` 是唯一页面组合层；页面、app stores、composables 只允许通过 `@/rules`、`@/rendering`、`@/interaction` 公共入口接线。
 - `src/pages/*` 仅作为 uni-app 路由壳层存在；真实页面逻辑位于 `src/app/pages/*`。
 - `cloudfunctions/src` 只允许依赖 `src/rules` 与 `src/interaction/contracts`，不接触 app / rendering 代码。
+- 这套边界与演进依据记录在 `docs/superpowers/specs/2026-05-04-sprouts-architecture-boundaries-design.md`；后续涉及分层、入口或依赖方向的变更，优先更新该设计文档。
 
 ### v1 已知限制
 

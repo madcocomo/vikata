@@ -545,3 +545,15 @@ tests/architecture/
 - 变更微信 / CloudBase 以外的部署目标。
 
 这些变化只有在不破坏本设计边界前提下，才可以在后续单独规划。
+
+---
+
+## 11. 实施结果与长期约定
+
+本次架构重构已落地为项目的长期默认结构：
+
+- `src/rules`、`src/rendering`、`src/interaction`、`src/app` 分层生效，`src/pages/*` 仅保留 uni-app 路由壳层。
+- 对外稳定入口固定为 `src/rules/index.ts`、`src/rendering/index.ts`、`src/interaction/index.ts`、`src/interaction/contracts/index.ts`。
+- 规则、渲染、交互三层的依赖方向以 `tests/architecture/*` 和 `tests/contracts/*` 作为门禁；后续新增代码应优先依赖这些公共入口，而不是回跳到内部目录。
+- `GameSession` 继续作为本地 AI 与在线房间的统一对局契约；云函数只消费 `src/rules` 与 `src/interaction/contracts`。
+- 常用验证命令保持为 `npm test`、`npm run test:architecture`、`npm run test:contracts`、`npm run test:integration`、`npm run typecheck`、`npm run build:cloud`、`npm run build:mp-weixin`。
