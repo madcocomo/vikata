@@ -1,4 +1,4 @@
-import type { RoomDocument } from '../../../src/core/models'
+import type { RoomDocument } from '../../../src/interaction/contracts'
 import type { SubmitMoveRepository } from '../submitMove/index'
 
 export function createRoomRepository(db: any): SubmitMoveRepository {

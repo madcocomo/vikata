@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { findLegalMove, hasLegalMove } from '@/core/rules/availability'
-import { validateMoveDraft } from '@/core/rules/validation'
+import { findLegalMove, hasLegalMove, validateMoveDraft } from '@/rules'
 import { degreeDeadState, freshState, oneLivePairSeparatedByBarrierState } from '../fixtures/gameStates'
 
 describe('legal move availability', () => {

@@ -1,4 +1,4 @@
-import type { RoomDocument } from '../../../src/core/models'
+import type { RoomDocument } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 
 export interface StartGameInput {

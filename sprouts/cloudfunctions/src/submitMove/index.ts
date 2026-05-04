@@ -1,11 +1,7 @@
-import { applyMove } from '../../../src/core/rules/applyMove'
-import { finishTurnOrDetectWinner } from '../../../src/core/rules/result'
-import { validateMoveDraft } from '../../../src/core/rules/validation'
-import type { MoveDraft, PlayerSide, RoomDocument, ValidationReason } from '../../../src/core/models'
+import { applyMove, finishTurnOrDetectWinner, validateMoveDraft, type MoveDraft, type PlayerSide } from '../../../src/rules'
+import type { RoomDocument, SubmitMoveReason } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 import { createRoomRepository } from '../_shared/roomRepository'
-
-export type SubmitMoveReason = ValidationReason | 'ROOM_NOT_FOUND' | 'ROOM_NOT_PLAYING' | 'NOT_PLAYER' | 'NOT_YOUR_TURN' | 'STALE_MOVE' | 'CONFLICT'
 
 export interface SubmitMoveInput {
   roomId: string

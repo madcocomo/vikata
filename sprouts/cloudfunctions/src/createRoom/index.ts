@@ -1,5 +1,5 @@
-import { createInitialGameState } from '../../../src/core/initialState'
-import type { PlayerProfile, RoomDocument } from '../../../src/core/models'
+import { createInitialGameState } from '../../../src/rules'
+import type { PlayerProfile, RoomDocument } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 
 export interface CreateRoomInput {

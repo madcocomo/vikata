@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { RoomDocument } from '@/core/models'
-import { createInitialGameState } from '@/core/initialState'
+import type { RoomDocument } from '@/interaction/contracts'
+import { createInitialGameState } from '@/rules'
 import { handleSubmitMove, type SubmitMoveRepository } from '../../cloudfunctions/src/submitMove/index'
 import { legalOpeningDraft } from '../fixtures/gameStates'
 

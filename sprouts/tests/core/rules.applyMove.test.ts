@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { applyMove } from '@/core/rules/applyMove'
-import { finishTurnOrDetectWinner } from '@/core/rules/result'
+import { applyMove, finishTurnOrDetectWinner } from '@/rules'
 import { finalPairState, finalPairWinningDraft, freshState, legalOpeningDraft } from '../fixtures/gameStates'
 
 describe('applyMove', () => {

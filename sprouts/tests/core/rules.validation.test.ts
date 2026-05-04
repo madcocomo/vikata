@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createInitialGameState } from '@/core/initialState'
-import { validateMoveDraft } from '@/core/rules/validation'
+import { createInitialGameState, validateMoveDraft } from '@/rules'
 import { degreeDeadState, freshState, legalOpeningDraft, oneLivePairSeparatedByBarrierState } from '../fixtures/gameStates'
 
 describe('validateMoveDraft', () => {

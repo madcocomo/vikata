@@ -1,0 +1,8 @@
+export { default as BoardCanvas } from './components/BoardCanvas.vue'
+export { default as DebugOverlay } from './components/DebugOverlay.vue'
+export { default as GameResultModal } from './components/GameResultModal.vue'
+export { default as PlayerBadge } from './components/PlayerBadge.vue'
+export * from './scene/types'
+export * from './scene/buildBoardScene'
+export * from './input/boardMapping'
+export * from './input/draftController'

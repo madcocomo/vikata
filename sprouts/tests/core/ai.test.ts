@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { generateAICandidates } from '@/core/ai/candidates'
-import { scoreAIMove } from '@/core/ai/scoring'
-import { selectAIMove } from '@/core/ai/selectMove'
-import { validateMoveDraft } from '@/core/rules/validation'
+import { generateAICandidates } from '@/interaction/ai/candidates'
+import { scoreAIMove } from '@/interaction/ai/scoring'
+import { selectAIMove } from '@/interaction/ai/selectMove'
+import { validateMoveDraft } from '@/rules'
 import { degreeDeadState, finalPairState, finalPairWinningDraft, freshState } from '../fixtures/gameStates'
 
 describe('heuristic AI', () => {

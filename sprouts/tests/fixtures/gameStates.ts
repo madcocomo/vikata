@@ -1,6 +1,4 @@
-import { BOARD_HEIGHT } from '@/core/constants'
-import type { GameState, MoveDraft } from '@/core/models'
-import { createInitialGameState } from '@/core/initialState'
+import { BOARD_HEIGHT, createInitialGameState, type GameState, type MoveDraft } from '@/rules'
 
 export function freshState(): GameState {
   return createInitialGameState()

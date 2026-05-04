@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { polylineTouchesNode } from '@/core/geometry/collision'
-import { findPolylineIntersection, segmentsIntersect } from '@/core/geometry/intersections'
+import { findPolylineIntersection, polylineTouchesNode, segmentsIntersect } from '@/rules'
 
 describe('intersection and collision utilities', () => {
   test('detects crossing and non-crossing segments', () => {

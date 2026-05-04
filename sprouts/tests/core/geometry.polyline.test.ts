@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { locatePointOnPolyline, pointAtPolylineRatio, polylineLength, simplifyPolyline } from '@/core/geometry/polyline'
+import { locatePointOnPolyline, pointAtPolylineRatio, polylineLength, simplifyPolyline } from '@/rules'
 
 describe('polyline utilities', () => {
   test('simplifies nearly collinear points while preserving endpoints', () => {

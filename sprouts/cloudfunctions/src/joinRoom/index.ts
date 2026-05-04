@@ -1,4 +1,4 @@
-import type { PlayerProfile, RoomDocument } from '../../../src/core/models'
+import type { PlayerProfile, RoomDocument } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 
 export interface JoinRoomInput {

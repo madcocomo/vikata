@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { distance, isPointInBounds, pointToSegmentDistance } from '@/core/geometry/math'
+import { distance, isPointInBounds, pointToSegmentDistance } from '@/rules'
 
 describe('geometry math primitives', () => {
   test('measures Euclidean distance', () => {

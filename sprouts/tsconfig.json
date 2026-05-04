@@ -17,8 +17,11 @@
     "types": ["node", "vitest/globals"],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@core/*": ["src/core/*"]
+      "@/interaction/contracts": ["src/interaction/contracts/index.ts"],
+      "@/interaction": ["src/interaction/index.ts"],
+      "@/rendering": ["src/rendering/index.ts"],
+      "@/rules": ["src/rules/index.ts"],
+      "@/*": ["src/*"]
     }
   },
   "include": [

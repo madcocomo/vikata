@@ -49,11 +49,13 @@ Sprouts 是一种由 John H. Conway 与 Michael S. Paterson 在 20 世纪 60 年
 
 本目录现在包含一个 uni-app + Vue 3 + TypeScript 的 Sprouts 微信小程序实现，v1 固定 3 个初始点，支持：
 
-- 人机对战入口与本地启发式 AI。
+- 人机对战入口、本地启发式 AI 与统一 `GameSession` 对局契约。
 - 好友房间入口、房间码/分享路径、CloudBase 云函数源码。
 - Canvas 自由拖线、端点吸附、当前线重画/失败重试。
-- 共享 `src/core` 规则引擎：几何校验、度数校验、落子应用、自动胜负判断、AI 候选生成。
-- 云函数 `submitMove` 复用同一套规则做服务端权威校验。
+- 纯 `src/rules` 规则引擎：几何校验、度数校验、落子应用、自动胜负判断。
+- `src/rendering` 棋盘渲染与输入映射模块，独立于 Pinia / CloudBase / 对局编排。
+- `src/interaction` 本地 AI、在线房间客户端、共享 DTO / reason contract，以及本地/在线 `GameSession` 实现。
+- 云函数 `submitMove` 复用 `src/rules` 与 `src/interaction/contracts` 做服务端权威校验。
 
 ### 安装与本地验证
 
@@ -71,7 +73,10 @@ npm run verify
 
 | 脚本 | 用途 |
 |---|---|
-| `npm test` | 运行 Vitest 单元测试。 |
+| `npm test` | 运行全部 Vitest 测试。 |
+| `npm run test:architecture` | 只运行模块边界 / public entrypoint / runtime isolation 测试。 |
+| `npm run test:contracts` | 只运行 rules / rendering / session / online contract 测试。 |
+| `npm run test:integration` | 只运行 app 层接线与 host wrapper 集成测试。 |
 | `npm run typecheck` | 运行 `vue-tsc --noEmit` 类型检查。 |
 | `npm run build:cloud` | 将 `cloudfunctions/src/*` 打包到 `cloudfunctions/dist/*`。 |
 | `npm run build:mp-weixin` | 构建微信小程序产物到 `dist/build/mp-weixin`。 |
@@ -82,7 +87,7 @@ npm run verify
 仓库不会提交真实 appid、CloudBase envId 或密钥。首次联调在线房间前需要本地配置：
 
 1. 在 `src/manifest.json` 的 `mp-weixin.appid` 中填入本地开发用 appid（不要提交真实值）。
-2. 在 `src/services/cloudInit.ts` 本地填入或注入 CloudBase envId（不要提交真实值）。
+2. 在 `src/interaction/online/cloudInit.ts` 本地填入或注入 CloudBase envId（不要提交真实值）。
 3. 运行 `npm run build:cloud`，用微信开发者工具上传 `cloudfunctions/dist` 下的云函数。
 4. 确认云数据库存在 `rooms` 集合。
 5. 使用两个微信开发者工具账号/设备测试创建房间、分享加入、轮流提交走法。
@@ -90,15 +95,24 @@ npm run verify
 ### 代码结构
 
 ```text
-src/core/                  纯 TypeScript 规则、几何、AI，可被前端和云函数复用
-src/services/              本地对局、CloudBase、授权与分享服务
-src/stores/                Pinia 玩家、房间、棋局状态
-src/components/            棋盘 Canvas、玩家标识、结果弹窗、调试层
-src/pages/                 首页、房间页、棋局页
+src/rules/                 纯 TypeScript 规则域；无 Vue / Pinia / uni-app / CloudBase 依赖
+src/rendering/             棋盘 scene、输入映射、BoardCanvas 与展示组件
+src/interaction/           本地 AI、在线房间客户端、GameSession、共享 contracts
+src/app/                   页面组合层、app-only stores、composables
+src/pages/                 uni-app 路由 host wrappers；仅转发到 src/app/pages/*
 cloudfunctions/src/        CloudBase 云函数 TypeScript 源码
 scripts/build-cloudfunctions.mjs  云函数 esbuild 打包脚本
-tests/                     core/service/cloud function 单元测试
+tests/                     architecture / contracts / integration / cloudfunctions 测试
 ```
+
+### 架构边界规则
+
+- `src/rules` 只能依赖自身；保持纯函数与纯类型，不引入 Vue、Pinia、uni-app、wx 或 CloudBase。
+- `src/rendering` 只能依赖 `@/rules` 公共 API 与自身文件，不接触 store / session / online transport。
+- `src/interaction` 负责本地 AI、在线房间客户端与 `GameSession`，不依赖渲染实现。
+- `src/app` 是唯一页面组合层；页面、app stores、composables 只允许通过 `@/rules`、`@/rendering`、`@/interaction` 公共入口接线。
+- `src/pages/*` 仅作为 uni-app 路由壳层存在；真实页面逻辑位于 `src/app/pages/*`。
+- `cloudfunctions/src` 只允许依赖 `src/rules` 与 `src/interaction/contracts`，不接触 app / rendering 代码。
 
 ### v1 已知限制
 
