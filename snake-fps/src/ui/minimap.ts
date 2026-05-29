@@ -1,12 +1,25 @@
-import type { Direction, GridSize, SnakeGameState } from '../game/core/types';
+import type {
+  LocalRadarPoint,
+  MinimapCell,
+  MinimapEdge,
+  MinimapSnapshot,
+} from '../game/core/perception';
+
+const HEAD_ANCHOR_RATIO = 0.68;
+const SIDE_PADDING = 18;
+const TOP_PADDING = 16;
+const BOTTOM_PADDING = 18;
+
+interface MinimapLayout {
+  anchorX: number;
+  anchorY: number;
+  cellSize: number;
+}
 
 export class Minimap {
   private readonly context: CanvasRenderingContext2D;
 
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly gridSize: GridSize,
-  ) {
+  constructor(private readonly canvas: HTMLCanvasElement) {
     const context = canvas.getContext('2d');
 
     if (!context) {
@@ -16,12 +29,14 @@ export class Minimap {
     this.context = context;
   }
 
-  render(gameState: SnakeGameState): void {
-    const cellSize = this.canvas.width / this.gridSize.width;
+  render(snapshot: MinimapSnapshot): void {
+    const layout = createLayout(this.canvas, snapshot.window);
     this.clear();
-    this.drawArenaFrame();
-    this.drawFood(gameState.food, cellSize);
-    this.drawSnake(gameState, cellSize);
+    this.drawVisibleCells(snapshot.cells, layout);
+    this.drawBoundaryHints(snapshot.cells, layout);
+    this.drawSnakeBody(snapshot.body, layout);
+    this.drawFood(snapshot.food, layout);
+    this.drawHead(layout);
   }
 
   private clear(): void {
@@ -30,103 +45,127 @@ export class Minimap {
     this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  private drawArenaFrame(): void {
-    this.context.strokeStyle = '#3b62ff';
-    this.context.lineWidth = 3;
-    this.context.strokeRect(1.5, 1.5, this.canvas.width - 3, this.canvas.height - 3);
+  private drawVisibleCells(cells: MinimapCell[], layout: MinimapLayout): void {
+    const size = layout.cellSize * 0.68;
+    this.context.fillStyle = 'rgba(32, 72, 118, 0.22)';
+
+    cells.forEach((cell) => {
+      const center = toCanvasPoint(cell.local, layout);
+      this.context.fillRect(center.x - size / 2, center.y - size / 2, size, size);
+    });
   }
 
-  private drawFood(
-    food: SnakeGameState['food'],
-    cellSize: number,
-  ): void {
+  private drawBoundaryHints(cells: MinimapCell[], layout: MinimapLayout): void {
+    this.context.lineWidth = 2.2;
+    this.context.strokeStyle = '#5079ff';
+    this.context.lineCap = 'round';
+
+    cells.forEach((cell) => {
+      cell.edges.forEach((edge) => {
+        drawBoundaryEdge(this.context, cell.local, edge, layout);
+      });
+    });
+  }
+
+  private drawSnakeBody(body: LocalRadarPoint[], layout: MinimapLayout): void {
+    const size = layout.cellSize * 0.5;
+    this.context.fillStyle = '#1690ff';
+
+    body.forEach((segment) => {
+      const center = toCanvasPoint(segment, layout);
+      this.context.fillRect(center.x - size / 2, center.y - size / 2, size, size);
+    });
+  }
+
+  private drawFood(food: LocalRadarPoint | null, layout: MinimapLayout): void {
     if (!food) {
       return;
     }
 
-    const center = toCanvasPoint(food.x, food.y, cellSize);
+    const center = toCanvasPoint(food, layout);
     this.context.fillStyle = '#ffbf52';
     this.context.beginPath();
-    this.context.arc(center.x, center.y, cellSize * 0.26, 0, Math.PI * 2);
+    this.context.arc(center.x, center.y, layout.cellSize * 0.22, 0, Math.PI * 2);
     this.context.fill();
   }
 
-  private drawSnake(gameState: SnakeGameState, cellSize: number): void {
-    gameState.snake.slice(1).forEach((segment) => {
-      this.context.fillStyle = '#1690ff';
-      this.context.fillRect(
-        segment.x * cellSize + cellSize * 0.2,
-        segment.y * cellSize + cellSize * 0.2,
-        cellSize * 0.6,
-        cellSize * 0.6,
-      );
-    });
+  private drawHead(layout: MinimapLayout): void {
+    const size = layout.cellSize * 0.34;
+    const center = { x: layout.anchorX, y: layout.anchorY };
 
-    const head = gameState.snake[0];
+    this.context.fillStyle = 'rgba(141, 246, 255, 0.18)';
+    this.context.beginPath();
+    this.context.arc(center.x, center.y, layout.cellSize * 0.45, 0, Math.PI * 2);
+    this.context.fill();
 
-    if (head) {
-      drawHeadArrow(this.context, head.x, head.y, gameState.direction, cellSize);
-    }
+    this.context.fillStyle = '#8df6ff';
+    this.context.beginPath();
+    this.context.moveTo(center.x, center.y - size);
+    this.context.lineTo(center.x - size * 0.92, center.y + size);
+    this.context.lineTo(center.x + size * 0.92, center.y + size);
+    this.context.closePath();
+    this.context.fill();
   }
 }
 
-function drawHeadArrow(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  direction: Direction,
-  cellSize: number,
-): void {
-  const center = toCanvasPoint(x, y, cellSize);
-  const size = cellSize * 0.34;
-  const points = getArrowPoints(direction, center.x, center.y, size);
+function createLayout(
+  canvas: HTMLCanvasElement,
+  window: MinimapSnapshot['window'],
+): MinimapLayout {
+  const anchorX = canvas.width / 2;
+  const anchorY = canvas.height * HEAD_ANCHOR_RATIO;
+  const horizontalCellSize =
+    (canvas.width - SIDE_PADDING * 2) / (window.side * 2 + 1.4);
+  const forwardCellSize = (anchorY - TOP_PADDING) / (window.forward + 0.8);
+  const rearCellSize =
+    (canvas.height - anchorY - BOTTOM_PADDING) / (Math.max(window.rear, 0.5) + 1.2);
 
-  context.fillStyle = '#8df6ff';
-  context.beginPath();
-  context.moveTo(points[0].x, points[0].y);
-  context.lineTo(points[1].x, points[1].y);
-  context.lineTo(points[2].x, points[2].y);
-  context.closePath();
-  context.fill();
-}
-
-function getArrowPoints(
-  direction: Direction,
-  centerX: number,
-  centerY: number,
-  size: number,
-): Array<{ x: number; y: number }> {
-  switch (direction) {
-    case 'north':
-      return [
-        { x: centerX, y: centerY - size },
-        { x: centerX - size, y: centerY + size },
-        { x: centerX + size, y: centerY + size },
-      ];
-    case 'east':
-      return [
-        { x: centerX + size, y: centerY },
-        { x: centerX - size, y: centerY - size },
-        { x: centerX - size, y: centerY + size },
-      ];
-    case 'south':
-      return [
-        { x: centerX, y: centerY + size },
-        { x: centerX - size, y: centerY - size },
-        { x: centerX + size, y: centerY - size },
-      ];
-    case 'west':
-      return [
-        { x: centerX - size, y: centerY },
-        { x: centerX + size, y: centerY - size },
-        { x: centerX + size, y: centerY + size },
-      ];
-  }
-}
-
-function toCanvasPoint(x: number, y: number, cellSize: number): { x: number; y: number } {
   return {
-    x: x * cellSize + cellSize / 2,
-    y: y * cellSize + cellSize / 2,
+    anchorX,
+    anchorY,
+    cellSize: Math.max(10, Math.min(horizontalCellSize, forwardCellSize, rearCellSize)),
   };
+}
+
+function toCanvasPoint(
+  point: LocalRadarPoint,
+  layout: MinimapLayout,
+): { x: number; y: number } {
+  return {
+    x: layout.anchorX + point.right * layout.cellSize,
+    y: layout.anchorY - point.forward * layout.cellSize,
+  };
+}
+
+function drawBoundaryEdge(
+  context: CanvasRenderingContext2D,
+  point: LocalRadarPoint,
+  edge: MinimapEdge,
+  layout: MinimapLayout,
+): void {
+  const center = toCanvasPoint(point, layout);
+  const halfSize = layout.cellSize * 0.42;
+
+  context.beginPath();
+
+  switch (edge) {
+    case 'front':
+      context.moveTo(center.x - halfSize, center.y - halfSize);
+      context.lineTo(center.x + halfSize, center.y - halfSize);
+      break;
+    case 'right':
+      context.moveTo(center.x + halfSize, center.y - halfSize);
+      context.lineTo(center.x + halfSize, center.y + halfSize);
+      break;
+    case 'rear':
+      context.moveTo(center.x - halfSize, center.y + halfSize);
+      context.lineTo(center.x + halfSize, center.y + halfSize);
+      break;
+    case 'left':
+      context.moveTo(center.x - halfSize, center.y - halfSize);
+      context.lineTo(center.x - halfSize, center.y + halfSize);
+      break;
+  }
+
+  context.stroke();
 }

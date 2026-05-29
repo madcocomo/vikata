@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import type { GridSize } from '../../game/core/types';
 import type { RenderFrame, RenderPoint } from './animation';
+import { PredictionLine } from './predictionLine';
+import { SnakeHeadRig } from './snakeHeadRig';
+import { getSnakeBodyWave } from './snakeBodyWave';
 import { toWorldPosition } from './worldTransform';
 
 export class WorldMeshes {
   private readonly root = new THREE.Group();
   private readonly snakeGeometry = new THREE.BoxGeometry(0.72, 0.52, 0.72);
-  private readonly headMaterial = new THREE.MeshStandardMaterial({
-    color: '#90f7ff',
-    emissive: '#0b9dd6',
-    emissiveIntensity: 0.9,
-    roughness: 0.28,
-    metalness: 0.1,
-  });
   private readonly bodyMaterial = new THREE.MeshStandardMaterial({
     color: '#23b5ff',
     emissive: '#0457b8',
@@ -35,6 +31,8 @@ export class WorldMeshes {
     opacity: 0.82,
   });
   private readonly snakeMeshes: THREE.Mesh[] = [];
+  private readonly predictionLine: PredictionLine;
+  private readonly headRig: SnakeHeadRig;
   private readonly foodMesh = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.35, 0),
     this.foodMaterial,
@@ -51,6 +49,11 @@ export class WorldMeshes {
       this.root.add(wall);
     }
 
+    this.predictionLine = new PredictionLine(this.gridSize);
+    this.headRig = new SnakeHeadRig(this.gridSize);
+    this.root.add(this.predictionLine.object);
+    this.root.add(this.headRig.root);
+
     this.foodMesh.castShadow = true;
     this.foodMesh.visible = false;
     this.root.add(this.foodMesh);
@@ -62,18 +65,21 @@ export class WorldMeshes {
     elapsedSeconds: number,
     feedback: { eatPulse: number; crashPulse: number; startPulse: number },
   ): void {
-    this.syncSnakeMeshes(frame.snake.length);
-    this.updateSnake(frame.snake, feedback);
+    this.syncSnakeMeshes(Math.max(0, frame.snake.length - 1));
+    this.updateHead(frame, feedback);
+    this.updateBody(frame.snake.slice(1), feedback);
+    this.predictionLine.update(frame.snake[0] ?? null, frame.predictionPath);
     this.updateFood(frame.food, elapsedSeconds, feedback);
     this.updateBoundaryGlow(elapsedSeconds, frame.status, feedback);
   }
 
   dispose(): void {
     this.snakeGeometry.dispose();
-    this.headMaterial.dispose();
     this.bodyMaterial.dispose();
     this.foodMaterial.dispose();
     this.boundaryMaterial.dispose();
+    this.predictionLine.dispose();
+    this.headRig.dispose();
     this.foodMesh.geometry.dispose();
   }
 
@@ -91,7 +97,21 @@ export class WorldMeshes {
     });
   }
 
-  private updateSnake(
+  private updateHead(
+    frame: RenderFrame,
+    feedback: { eatPulse: number; crashPulse: number; startPulse: number },
+  ): void {
+    const head = frame.snake[0];
+    this.headRig.root.visible = Boolean(head);
+
+    if (!head) {
+      return;
+    }
+
+    this.headRig.update(head, frame.headingAngle, frame.status === 'dead' ? 0 : feedback.eatPulse);
+  }
+
+  private updateBody(
     points: RenderPoint[],
     feedback: { eatPulse: number; crashPulse: number; startPulse: number },
   ): void {
@@ -102,10 +122,11 @@ export class WorldMeshes {
         return;
       }
 
-      mesh.material = index === 0 ? this.headMaterial : this.bodyMaterial;
-      mesh.scale.setScalar(getSegmentScale(index, feedback));
+      const segmentIndex = index + 1;
+      const wave = getSnakeBodyWave(segmentIndex, feedback.eatPulse);
+      mesh.scale.setScalar(getBodySegmentScale(segmentIndex) + wave.scaleBoost);
       mesh.position.copy(toWorldPosition(point, this.gridSize));
-      mesh.position.y = index === 0 ? 0.42 : 0.34;
+      mesh.position.y = 0.34 + wave.lift;
       mesh.rotation.y = feedback.crashPulse * 0.08;
     });
   }
@@ -197,14 +218,7 @@ function createWall(
   return wall;
 }
 
-function getSegmentScale(
-  index: number,
-  feedback: { eatPulse: number; crashPulse: number; startPulse: number },
-): number {
-  if (index === 0) {
-    return 1.04 + feedback.eatPulse * 0.18 + feedback.crashPulse * 0.08;
-  }
-
-  return 0.92 + feedback.eatPulse * 0.04;
+function getBodySegmentScale(index: number): number {
+  return 0.92 - Math.min(index - 1, 5) * 0.015;
 }
 

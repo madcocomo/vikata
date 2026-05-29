@@ -1,5 +1,9 @@
 import type { Direction, GridPosition, SnakeGameState } from '../../game/core/types';
 
+export interface RenderFrameOptions {
+  predictionPath?: GridPosition[];
+}
+
 export interface RenderPoint {
   x: number;
   y: number;
@@ -10,12 +14,14 @@ export interface RenderFrame {
   food: RenderPoint | null;
   headingAngle: number;
   status: SnakeGameState['status'];
+  predictionPath: RenderPoint[];
 }
 
 export function buildRenderFrame(
   previousState: SnakeGameState,
   currentState: SnakeGameState,
   alpha: number,
+  options: RenderFrameOptions = {},
 ): RenderFrame {
   return {
     snake: interpolateSnake(previousState, currentState, alpha),
@@ -26,6 +32,9 @@ export function buildRenderFrame(
       alpha,
     ),
     status: currentState.status,
+    predictionPath: currentState.status === 'dead'
+      ? []
+      : options.predictionPath?.map((point) => ({ ...point })) ?? [],
   };
 }
 

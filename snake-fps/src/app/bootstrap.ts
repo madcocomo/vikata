@@ -7,6 +7,7 @@ import {
   SPEED_FEEDBACK_MS,
   START_FEEDBACK_MS,
 } from '../game/core/constants';
+import { buildForwardPrediction, buildMinimapSnapshot } from '../game/core/perception';
 import { SnakeGame } from '../game/core/snakeGame';
 import type { SnakeGameState, TickResult } from '../game/core/types';
 import { KeyboardController } from '../game/input/keyboard';
@@ -39,7 +40,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
   const session = new GameSession(createSessionGame);
   const renderer = new SceneRenderer(canvas, DEFAULT_GRID_SIZE);
   const hud = new GameHud(doc);
-  const minimap = new Minimap(minimapCanvas, DEFAULT_GRID_SIZE);
+  const minimap = new Minimap(minimapCanvas);
   const overlays = new GameOverlays(doc);
   const highScoreStore = new HighScoreStore();
   const sound = new SoundController();
@@ -60,7 +61,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     const sessionState = session.getState();
     const gameState = sessionState.game.getState();
     hud.update(gameState, sessionState.phase, highScore, getHudFeedback(feedback));
-    minimap.render(gameState);
+    minimap.render(buildMinimapSnapshot(gameState, { gridSize: DEFAULT_GRID_SIZE }));
     overlays.update({ phase: sessionState.phase, gameState, highScore });
   };
 
@@ -129,6 +130,11 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
         loopState.previousState,
         loopState.currentState,
         getFrameAlpha(loopState, session),
+        {
+          predictionPath: buildForwardPrediction(loopState.currentState, {
+            gridSize: DEFAULT_GRID_SIZE,
+          }),
+        },
       ),
       deltaMs / 1000,
       timestamp / 1000,

@@ -15,6 +15,7 @@ describe('CameraController', () => {
       food: null,
       headingAngle: 0,
       status: 'alive',
+      predictionPath: [],
     };
 
     controller.update(frame, 1 / 60, {
