@@ -9,9 +9,10 @@ import {
 } from '../game/core/constants';
 import { buildForwardPrediction, buildMinimapSnapshot } from '../game/core/perception';
 import { SnakeGame } from '../game/core/snakeGame';
-import type { SnakeGameState, TickResult } from '../game/core/types';
+import type { GridPosition, SnakeGameState, TickResult } from '../game/core/types';
 import { KeyboardController } from '../game/input/keyboard';
-import { GameSession } from '../game/state/session';
+import { GameSession, type SessionPhase } from '../game/state/session';
+import { type RenderFeedbackTimers, shouldKeepAnimating } from './renderLoopPolicy';
 import { buildRenderFrame, getRenderAlpha } from '../render/three/animation';
 import { SceneRenderer } from '../render/three/sceneRenderer';
 import { HighScoreStore, type HighScoreSnapshot } from '../storage/highScore';
@@ -24,14 +25,7 @@ interface LoopState {
   currentState: SnakeGameState;
   previousState: SnakeGameState;
   lastFrameTime: number;
-}
-
-interface FeedbackTimers {
-  crashMs: number;
-  eatMs: number;
-  highScoreMs: number;
-  speedMs: number;
-  startMs: number;
+  predictionPath: GridPosition[];
 }
 
 export function bootstrap(doc: Document = document, win: Window = window): void {
@@ -48,21 +42,34 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
   const feedback = createFeedbackTimers();
   let highScore = highScoreStore.read();
   let lastPhase = session.getState().phase;
-  let animationFrameId = 0;
+  let animationFrameId: number | null = null;
+
+  const syncUi = () => {
+    const phase = session.getState().phase;
+    hud.update(loopState.currentState, phase, highScore, getHudFeedback(feedback));
+    minimap.render(buildMinimapSnapshot(loopState.currentState, { gridSize: DEFAULT_GRID_SIZE }));
+    overlays.update({ phase, gameState: loopState.currentState, highScore });
+  };
+
+  const ensureAnimationFrame = (resetClock = false) => {
+    if (animationFrameId !== null) {
+      return;
+    }
+
+    if (resetClock) {
+      loopState.lastFrameTime = win.performance.now();
+    }
+
+    animationFrameId = win.requestAnimationFrame((timestamp) => {
+      animationFrameId = null;
+      renderFrame(timestamp);
+    });
+  };
 
   const syncLoopState = () => {
     const snapshot = session.getState().game.getState();
-    loopState.previousState = snapshot;
-    loopState.currentState = snapshot;
+    replaceLoopState(loopState, snapshot);
     loopState.accumulatorMs = 0;
-  };
-
-  const syncUi = () => {
-    const sessionState = session.getState();
-    const gameState = sessionState.game.getState();
-    hud.update(gameState, sessionState.phase, highScore, getHudFeedback(feedback));
-    minimap.render(buildMinimapSnapshot(gameState, { gridSize: DEFAULT_GRID_SIZE }));
-    overlays.update({ phase: sessionState.phase, gameState, highScore });
   };
 
   const startNewRound = () => {
@@ -71,6 +78,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     primeStartFeedback(feedback);
     sound.playStart();
     syncUi();
+    ensureAnimationFrame(true);
   };
 
   const applyPrimaryAction = () => {
@@ -83,6 +91,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
       primeStartFeedback(feedback);
       sound.playStart();
       syncUi();
+      ensureAnimationFrame(true);
       return;
     }
 
@@ -99,52 +108,71 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
       sound.unlock();
       session.togglePause();
       syncUi();
+      ensureAnimationFrame(true);
     },
   });
 
-  const handleResize = () => renderer.resize(win.innerWidth, win.innerHeight);
+  const handleResize = () => {
+    renderer.resize(win.innerWidth, win.innerHeight);
+    ensureAnimationFrame(true);
+  };
+
   const stop = () => {
-    win.cancelAnimationFrame(animationFrameId);
+    if (animationFrameId !== null) {
+      win.cancelAnimationFrame(animationFrameId);
+    }
+
     keyboard.dispose();
     win.removeEventListener('resize', handleResize);
     renderer.dispose();
   };
 
-  win.addEventListener('resize', handleResize);
-  handleResize();
-  syncUi();
-  loopState.lastFrameTime = win.performance.now();
-
   const renderFrame = (timestamp: number) => {
-    const deltaMs = Math.min(100, timestamp - loopState.lastFrameTime);
+    const deltaMs = Math.min(100, Math.max(0, timestamp - loopState.lastFrameTime));
+    const previousHudFeedback = getHudFeedback(feedback);
     loopState.lastFrameTime = timestamp;
-    advanceLoop(loopState, session, deltaMs, (result) => {
+
+    const stateChanged = advanceLoop(loopState, session, deltaMs, (result) => {
       handleTickResult(result, feedback, sound);
     });
+
     decayFeedback(feedback, deltaMs);
-    ({ highScore, lastPhase } = updateHighScore(highScoreStore, session, highScore, lastPhase, feedback));
-    syncUi();
+    ({ highScore, lastPhase } = updateHighScore(
+      highScoreStore,
+      session.getState().phase,
+      loopState.currentState,
+      highScore,
+      lastPhase,
+      feedback,
+    ));
+
+    const nextHudFeedback = getHudFeedback(feedback);
+
+    if (stateChanged || didHudFeedbackChange(previousHudFeedback, nextHudFeedback)) {
+      syncUi();
+    }
 
     renderer.render(
       buildRenderFrame(
         loopState.previousState,
         loopState.currentState,
-        getFrameAlpha(loopState, session),
-        {
-          predictionPath: buildForwardPrediction(loopState.currentState, {
-            gridSize: DEFAULT_GRID_SIZE,
-          }),
-        },
+        getFrameAlpha(loopState, session.getState().phase),
+        { predictionPath: loopState.predictionPath },
       ),
       deltaMs / 1000,
       timestamp / 1000,
       getSceneFeedback(feedback),
     );
 
-    animationFrameId = win.requestAnimationFrame(renderFrame);
+    if (shouldKeepAnimating(session.getState().phase, feedback)) {
+      ensureAnimationFrame();
+    }
   };
 
-  animationFrameId = win.requestAnimationFrame(renderFrame);
+  win.addEventListener('resize', handleResize);
+  handleResize();
+  syncUi();
+  ensureAnimationFrame(true);
   import.meta.hot?.dispose(stop);
 }
 
@@ -156,10 +184,11 @@ function createLoopState(session: GameSession): LoopState {
     currentState: initialState,
     previousState: initialState,
     lastFrameTime: 0,
+    predictionPath: buildPredictionPath(initialState),
   };
 }
 
-function createFeedbackTimers(): FeedbackTimers {
+function createFeedbackTimers(): RenderFeedbackTimers {
   return {
     crashMs: 0,
     eatMs: 0,
@@ -169,16 +198,27 @@ function createFeedbackTimers(): FeedbackTimers {
   };
 }
 
+function replaceLoopState(loopState: LoopState, state: SnakeGameState): void {
+  loopState.previousState = state;
+  loopState.currentState = state;
+  loopState.predictionPath = buildPredictionPath(state);
+}
+
+function buildPredictionPath(state: SnakeGameState): GridPosition[] {
+  return buildForwardPrediction(state, { gridSize: DEFAULT_GRID_SIZE });
+}
+
 function advanceLoop(
   loopState: LoopState,
   session: GameSession,
   deltaMs: number,
   onTick: (result: TickResult) => void,
-): void {
+): boolean {
   if (session.getState().phase !== 'running') {
-    return;
+    return false;
   }
 
+  let stateChanged = false;
   loopState.accumulatorMs += deltaMs;
 
   while (loopState.accumulatorMs >= loopState.currentState.tickMs) {
@@ -186,6 +226,8 @@ function advanceLoop(
     loopState.previousState = loopState.currentState;
     const result = session.tick();
     loopState.currentState = session.getState().game.getState();
+    loopState.predictionPath = buildPredictionPath(loopState.currentState);
+    stateChanged = true;
 
     if (result) {
       onTick(result);
@@ -196,11 +238,13 @@ function advanceLoop(
       break;
     }
   }
+
+  return stateChanged;
 }
 
 function handleTickResult(
   result: TickResult,
-  feedback: FeedbackTimers,
+  feedback: RenderFeedbackTimers,
   sound: SoundController,
 ): void {
   if (result.ateFood) {
@@ -218,8 +262,8 @@ function handleTickResult(
   }
 }
 
-function getFrameAlpha(loopState: LoopState, session: GameSession): number {
-  if (session.getState().phase !== 'running') {
+function getFrameAlpha(loopState: LoopState, phase: SessionPhase): number {
+  if (phase !== 'running') {
     return 1;
   }
 
@@ -228,18 +272,17 @@ function getFrameAlpha(loopState: LoopState, session: GameSession): number {
 
 function updateHighScore(
   highScoreStore: HighScoreStore,
-  session: GameSession,
+  phase: SessionPhase,
+  currentState: SnakeGameState,
   currentHighScore: HighScoreSnapshot,
-  lastPhase: ReturnType<GameSession['getState']>['phase'],
-  feedback: FeedbackTimers,
+  lastPhase: SessionPhase,
+  feedback: RenderFeedbackTimers,
 ): {
   highScore: HighScoreSnapshot;
-  lastPhase: ReturnType<GameSession['getState']>['phase'];
+  lastPhase: SessionPhase;
 } {
-  const phase = session.getState().phase;
-
   if (phase === 'game-over' && lastPhase !== 'game-over') {
-    const nextHighScore = highScoreStore.commit(session.getState().game.getState().score);
+    const nextHighScore = highScoreStore.commit(currentState.score);
 
     if (nextHighScore.value > currentHighScore.value) {
       feedback.highScoreMs = SPEED_FEEDBACK_MS;
@@ -257,7 +300,7 @@ function updateHighScore(
   };
 }
 
-function decayFeedback(feedback: FeedbackTimers, deltaMs: number): void {
+function decayFeedback(feedback: RenderFeedbackTimers, deltaMs: number): void {
   feedback.startMs = Math.max(0, feedback.startMs - deltaMs);
   feedback.eatMs = Math.max(0, feedback.eatMs - deltaMs);
   feedback.speedMs = Math.max(0, feedback.speedMs - deltaMs);
@@ -265,14 +308,15 @@ function decayFeedback(feedback: FeedbackTimers, deltaMs: number): void {
   feedback.crashMs = Math.max(0, feedback.crashMs - deltaMs);
 }
 
-function primeStartFeedback(feedback: FeedbackTimers): void {
+function primeStartFeedback(feedback: RenderFeedbackTimers): void {
   feedback.startMs = START_FEEDBACK_MS;
   feedback.crashMs = 0;
   feedback.eatMs = 0;
   feedback.speedMs = 0;
+  feedback.highScoreMs = 0;
 }
 
-function getHudFeedback(feedback: FeedbackTimers): HudFeedbackState {
+function getHudFeedback(feedback: RenderFeedbackTimers): HudFeedbackState {
   return {
     scorePulse: feedback.eatMs > 0,
     speedPulse: feedback.speedMs > 0,
@@ -280,7 +324,18 @@ function getHudFeedback(feedback: FeedbackTimers): HudFeedbackState {
   };
 }
 
-function getSceneFeedback(feedback: FeedbackTimers): {
+function didHudFeedbackChange(
+  previous: HudFeedbackState,
+  next: HudFeedbackState,
+): boolean {
+  return (
+    previous.scorePulse !== next.scorePulse ||
+    previous.speedPulse !== next.speedPulse ||
+    previous.highScorePulse !== next.highScorePulse
+  );
+}
+
+function getSceneFeedback(feedback: RenderFeedbackTimers): {
   crashPulse: number;
   eatPulse: number;
   startPulse: number;

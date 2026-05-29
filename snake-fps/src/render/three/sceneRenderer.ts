@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GridSize } from '../../game/core/types';
 import type { RenderFrame } from './animation';
 import { CameraController } from './cameraController';
+import { getRendererQualityProfile } from './renderQuality';
 import { WorldMeshes } from './worldMeshes';
 
 const BASE_BACKGROUND = new THREE.Color('#02060f');
@@ -14,22 +15,25 @@ export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly worldMeshes: WorldMeshes;
   private readonly cameraController: CameraController;
+  private readonly sceneColor = BASE_BACKGROUND.clone();
 
   constructor(canvas: HTMLCanvasElement, gridSize: GridSize) {
+    const qualityProfile = getRendererQualityProfile(window.devicePixelRatio);
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: qualityProfile.antialias,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: qualityProfile.powerPreference,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(qualityProfile.pixelRatio);
+    this.renderer.shadowMap.enabled = qualityProfile.shadows;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.scene.background = BASE_BACKGROUND.clone();
-    this.scene.fog = new THREE.Fog(BASE_BACKGROUND.clone(), 10, 28);
-    addLights(this.scene);
+    this.scene.background = this.sceneColor;
+    this.scene.fog = new THREE.Fog(this.sceneColor.clone(), 10, 28);
+    addLights(this.scene, qualityProfile.shadows);
     this.worldMeshes = new WorldMeshes(this.scene, gridSize);
     this.cameraController = new CameraController(this.camera, gridSize);
   }
@@ -62,24 +66,24 @@ export class SceneRenderer {
     eatPulse: number;
     crashPulse: number;
   }): void {
-    const nextColor = BASE_BACKGROUND.clone();
-    nextColor.lerp(EAT_BACKGROUND, feedback.eatPulse * 0.45);
-    nextColor.lerp(CRASH_BACKGROUND, feedback.crashPulse * 0.75);
-    this.scene.background = nextColor;
+    this.sceneColor.copy(BASE_BACKGROUND);
+    this.sceneColor.lerp(EAT_BACKGROUND, feedback.eatPulse * 0.45);
+    this.sceneColor.lerp(CRASH_BACKGROUND, feedback.crashPulse * 0.75);
+    this.scene.background = this.sceneColor;
 
     if (this.scene.fog) {
-      this.scene.fog.color.copy(nextColor);
+      this.scene.fog.color.copy(this.sceneColor);
     }
   }
 }
 
-function addLights(scene: THREE.Scene): void {
+function addLights(scene: THREE.Scene, shadowsEnabled: boolean): void {
   scene.add(new THREE.HemisphereLight('#95b7ff', '#02040a', 1.4));
 
   const sunLight = new THREE.DirectionalLight('#ffffff', 1.2);
   sunLight.position.set(6, 12, 8);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.setScalar(1024);
+  sunLight.castShadow = shadowsEnabled;
+  sunLight.shadow.mapSize.setScalar(512);
   scene.add(sunLight);
 
   const accentLight = new THREE.PointLight('#1bdcff', 2.1, 22, 2);

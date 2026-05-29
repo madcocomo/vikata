@@ -1,20 +1,29 @@
 import * as THREE from 'three';
 import type { GridSize } from '../../game/core/types';
 import type { RenderFrame, RenderPoint } from './animation';
-import { PredictionLine } from './predictionLine';
-import { SnakeHeadRig } from './snakeHeadRig';
+import { FoodLaneHighlight } from './foodLaneHighlight';
+import { getSnakeBodyPose } from './snakeBodyPose';
 import { getSnakeBodyWave } from './snakeBodyWave';
+import { SnakeHeadRig } from './snakeHeadRig';
+import {
+  createSnakeSkinTextures,
+  disposeSnakeSkinTextures,
+} from './snakeSkinTexture';
 import { toWorldPosition } from './worldTransform';
 
 export class WorldMeshes {
   private readonly root = new THREE.Group();
-  private readonly snakeGeometry = new THREE.BoxGeometry(0.72, 0.52, 0.72);
+  private readonly bodyTextures = createSnakeSkinTextures(6.4, 2.1);
+  private readonly snakeGeometry = createSnakeBodyGeometry();
   private readonly bodyMaterial = new THREE.MeshStandardMaterial({
-    color: '#23b5ff',
-    emissive: '#0457b8',
-    emissiveIntensity: 0.45,
-    roughness: 0.35,
-    metalness: 0.08,
+    color: '#ffffff',
+    map: this.bodyTextures.colorMap,
+    bumpMap: this.bodyTextures.bumpMap,
+    bumpScale: 0.05,
+    emissive: '#102314',
+    emissiveIntensity: 0.1,
+    roughness: 0.94,
+    metalness: 0,
   });
   private readonly foodMaterial = new THREE.MeshStandardMaterial({
     color: '#ffd166',
@@ -31,7 +40,7 @@ export class WorldMeshes {
     opacity: 0.82,
   });
   private readonly snakeMeshes: THREE.Mesh[] = [];
-  private readonly predictionLine: PredictionLine;
+  private readonly foodLaneHighlight: FoodLaneHighlight;
   private readonly headRig: SnakeHeadRig;
   private readonly foodMesh = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.35, 0),
@@ -49,9 +58,9 @@ export class WorldMeshes {
       this.root.add(wall);
     }
 
-    this.predictionLine = new PredictionLine(this.gridSize);
+    this.foodLaneHighlight = new FoodLaneHighlight(this.gridSize);
     this.headRig = new SnakeHeadRig(this.gridSize);
-    this.root.add(this.predictionLine.object);
+    this.root.add(this.foodLaneHighlight.root);
     this.root.add(this.headRig.root);
 
     this.foodMesh.castShadow = true;
@@ -67,8 +76,8 @@ export class WorldMeshes {
   ): void {
     this.syncSnakeMeshes(Math.max(0, frame.snake.length - 1));
     this.updateHead(frame, feedback);
-    this.updateBody(frame.snake.slice(1), feedback);
-    this.predictionLine.update(frame.snake[0] ?? null, frame.predictionPath);
+    this.updateBody(frame.snake, feedback);
+    this.foodLaneHighlight.update(frame.food);
     this.updateFood(frame.food, elapsedSeconds, feedback);
     this.updateBoundaryGlow(elapsedSeconds, frame.status, feedback);
   }
@@ -78,9 +87,10 @@ export class WorldMeshes {
     this.bodyMaterial.dispose();
     this.foodMaterial.dispose();
     this.boundaryMaterial.dispose();
-    this.predictionLine.dispose();
+    this.foodLaneHighlight.dispose();
     this.headRig.dispose();
     this.foodMesh.geometry.dispose();
+    disposeSnakeSkinTextures(this.bodyTextures);
   }
 
   private syncSnakeMeshes(targetCount: number): void {
@@ -112,23 +122,26 @@ export class WorldMeshes {
   }
 
   private updateBody(
-    points: RenderPoint[],
+    snake: RenderPoint[],
     feedback: { eatPulse: number; crashPulse: number; startPulse: number },
   ): void {
-    points.forEach((point, index) => {
-      const mesh = this.snakeMeshes[index];
+    for (let index = 1; index < snake.length; index += 1) {
+      const mesh = this.snakeMeshes[index - 1];
+      const frontPoint = snake[index - 1];
+      const point = snake[index];
 
-      if (!mesh) {
-        return;
+      if (!mesh || !frontPoint || !point) {
+        continue;
       }
 
-      const segmentIndex = index + 1;
-      const wave = getSnakeBodyWave(segmentIndex, feedback.eatPulse);
-      mesh.scale.setScalar(getBodySegmentScale(segmentIndex) + wave.scaleBoost);
-      mesh.position.copy(toWorldPosition(point, this.gridSize));
-      mesh.position.y = 0.34 + wave.lift;
-      mesh.rotation.y = feedback.crashPulse * 0.08;
-    });
+      const pose = getSnakeBodyPose(frontPoint, point);
+      const wave = getSnakeBodyWave(index, feedback.eatPulse);
+      const radiusScale = getBodyRadiusScale(index) + wave.scaleBoost;
+      mesh.scale.set(radiusScale, radiusScale * 0.84, pose.lengthScale);
+      mesh.position.copy(toWorldPosition(pose.center, this.gridSize));
+      mesh.position.y = 0.28 + wave.lift;
+      mesh.rotation.set(feedback.crashPulse * 0.04, pose.headingAngle, 0);
+    }
   }
 
   private updateFood(
@@ -218,7 +231,12 @@ function createWall(
   return wall;
 }
 
-function getBodySegmentScale(index: number): number {
-  return 0.92 - Math.min(index - 1, 5) * 0.015;
+function createSnakeBodyGeometry(): THREE.CapsuleGeometry {
+  const geometry = new THREE.CapsuleGeometry(0.24, 0.52, 4, 8);
+  geometry.rotateX(Math.PI / 2);
+  return geometry;
 }
 
+function getBodyRadiusScale(index: number): number {
+  return 0.92 - Math.min(index - 1, 5) * 0.018;
+}
