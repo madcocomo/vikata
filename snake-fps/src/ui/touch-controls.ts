@@ -12,45 +12,42 @@ export class TouchControls {
     private readonly doc: Document = document,
     private readonly bindings: TouchControlsBindings = {},
   ) {
-    this.container = this.createContainer();
-    this.primaryButton = this.createButton('primary-action', '▶', bindings.onPrimaryAction);
-    this.pauseButton = this.createButton('pause-toggle', '⏸', bindings.onPauseToggle);
-    this.container.appendChild(this.primaryButton);
-    this.container.appendChild(this.pauseButton);
+    this.container = this.getRequiredElement('.touch-controls');
+    this.primaryButton = this.getRequiredElement('[data-role="primary-action"]');
+    this.pauseButton = this.getRequiredElement('[data-role="pause-toggle"]');
+    this.bindHandlers();
   }
 
-  private createContainer(): HTMLElement {
-    const container = this.doc.createElement('div');
-    container.dataset.role = 'touch-controls';
-    container.setAttribute('aria-label', '触屏控制按钮');
-    container.classList.add('touch-controls');
-    return container;
-  }
-
-  private createButton(
-    role: string,
-    label: string,
-    onClick?: () => void,
-  ): HTMLElement {
-    const button = this.doc.createElement('button');
-    button.dataset.role = role;
-    button.textContent = label;
-    button.setAttribute('aria-label', label === '▶' ? '开始' : '暂停');
-    button.classList.add('touch-controls__btn');
-
-    const handler = (event: Event) => {
+  private bindHandlers(): void {
+    const makeClickHandler = (inner: () => void) => (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
-      onClick?.();
+      inner();
     };
 
-    button.addEventListener('click', handler);
-    button.addEventListener('touchstart', handler);
+    this.primaryButton.addEventListener('click', makeClickHandler(() => {
+      this.bindings.onPrimaryAction?.();
+    }));
+    this.primaryButton.addEventListener('touchstart', () => {
+      this.bindings.onPrimaryAction?.();
+    });
+    this.pauseButton.addEventListener('click', makeClickHandler(() => {
+      this.bindings.onPauseToggle?.();
+    }));
+    this.pauseButton.addEventListener('touchstart', () => {
+      this.bindings.onPauseToggle?.();
+    });
+  }
 
-    return button;
+  private getRequiredElement(selector: string): HTMLElement {
+    const element = this.doc.querySelector<HTMLElement>(selector);
+    if (!element) {
+      throw new Error(`Missing TouchControls element: ${selector}`);
+    }
+    return element;
   }
 
   dispose(): void {
-    this.container.remove();
+    // DOM elements exist in static HTML, just ensure they're visible when needed
   }
 }

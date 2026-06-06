@@ -147,6 +147,10 @@ canvas {
   pointer-events: none;
 }
 
+.status-strip--mobile {
+  display: none;
+}
+
 .overlay-backdrop {
   position: absolute;
   inset: 0;
@@ -201,13 +205,8 @@ canvas {
   line-height: 1.6;
 }
 
-.overlay-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 24px;
-}
-
+.overlay-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.overlay-controls--mobile { display: none; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .overlay-controls span {
   padding: 8px 12px;
   border: 1px solid rgba(111, 156, 255, 0.2);
@@ -253,6 +252,18 @@ canvas {
 @media (max-width: 960px) {
   .touch-controls {
     display: flex;
+  }
+
+  .overlay-controls {
+    display: none;
+  }
+
+  .overlay-controls--mobile {
+    display: flex;
+  }
+
+  .status-strip--mobile {
+    display: inline;
   }
 }
 

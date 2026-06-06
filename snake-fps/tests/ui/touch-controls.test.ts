@@ -2,91 +2,87 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { TouchControls, type TouchControlsBindings } from '../../src/ui/touch-controls';
 
 function createMockDocument() {
-  const elements: { tag: string; role: string; eventTypes: string[] }[] = [];
+  const elements = new Map<string, { role: string; listeners: [string, Function][]; element: HTMLElement }>();
 
-  const createElement = vi.fn((tag: string) => {
-    const idx = elements.length;
-    elements.push({ tag, role: '', eventTypes: [] });
+  const createElement = vi.fn();
+  const querySelector = vi.fn((selector: string): HTMLElement | null => {
+    let key: string | undefined;
+    if (selector.includes('.touch-controls')) {
+      key = 'touch-controls';
+    } else {
+      const roleMatch = selector.match(/\[data-role="([^"]+)"\]/);
+      key = roleMatch?.[1];
+    }
+    if (!key) return null;
 
-    const setAttribute = vi.fn((attr: string, val: string) => {
-      if (attr === 'data-role') {
-        elements[idx].role = val;
-      }
-    });
-
-    const addEventListener = vi.fn((type: string) => {
-      elements[idx].eventTypes.push(type);
-    });
-
-    const dataset = { role: '' };
-    Object.defineProperty(dataset, 'role', {
-      set: (val: string) => { elements[idx].role = val; },
-      get: () => elements[idx].role,
-      configurable: true,
-    });
-
-    const el = {
-      dataset,
-      classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
-      textContent: '',
-      addEventListener,
-      removeEventListener: vi.fn(),
-      setAttribute,
-      getAttribute: vi.fn(),
-      appendChild: vi.fn(),
-      remove: vi.fn(),
-    } as unknown as HTMLElement;
-
-    return el;
+    if (!elements.has(key)) {
+      const listeners: [string, Function][] = [];
+      const el = {
+        addEventListener: vi.fn((type: string, handler: Function) => {
+          listeners.push([type, handler]);
+        }),
+        removeEventListener: vi.fn(),
+      } as unknown as HTMLElement;
+      elements.set(key, { role: key, listeners, element: el });
+    }
+    return elements.get(key)!.element;
   });
 
-  const querySelector = vi.fn();
-
   const doc = { createElement, querySelector } as unknown as Document;
-  return { doc, elements };
+
+  return {
+    doc,
+    elements,
+    getListenerCalls: (role: string) => elements.get(role)?.listeners ?? [],
+  };
 }
 
 describe('TouchControls', () => {
-  let mockDoc: ReturnType<typeof createMockDocument>;
+  let mock: ReturnType<typeof createMockDocument>;
   let controls: TouchControls;
 
   beforeEach(() => {
-    mockDoc = createMockDocument();
+    mock = createMockDocument();
     const bindings: TouchControlsBindings = {
       onPrimaryAction: vi.fn(),
       onPauseToggle: vi.fn(),
     };
-    controls = new TouchControls(mockDoc.doc, bindings);
+    controls = new TouchControls(mock.doc, bindings);
   });
 
-  function getByTag(tag: string) {
-    return mockDoc.elements.find(e => e.tag === tag);
-  }
-
-  test('creates container div with touch-controls role', () => {
-    const container = getByTag('div');
-    expect(container).toBeDefined();
-    expect(container?.role).toBe('touch-controls');
+  test('finds container by .touch-controls', () => {
+    expect(mock.elements.has('touch-controls')).toBe(true);
   });
 
-  test('creates primary action button with correct role', () => {
-    const btn = getByTag('button');
-    expect(btn).toBeDefined();
-    expect(btn!.role).toBe('primary-action');
+  test('finds primary-action button', () => {
+    expect(mock.elements.has('primary-action')).toBe(true);
   });
 
-  test('creates pause toggle button with correct role', () => {
-    const buttons = mockDoc.elements.filter(e => e.tag === 'button');
-    expect(buttons).toHaveLength(2);
-    const roles = buttons.map(b => b.role).sort();
-    expect(roles).toEqual(['pause-toggle', 'primary-action']);
+  test('finds pause-toggle button', () => {
+    expect(mock.elements.has('pause-toggle')).toBe(true);
   });
 
-  test('registers click and touchstart listeners on buttons', () => {
-    const buttons = mockDoc.elements.filter(e => e.tag === 'button');
-    for (const btn of buttons) {
-      expect(btn.eventTypes).toContain('click');
-      expect(btn.eventTypes).toContain('touchstart');
-    }
+  test('registers click listener on primary button', () => {
+    const calls = mock.getListenerCalls('primary-action');
+    const hasClick = calls.some(([type]) => type === 'click');
+    expect(hasClick).toBe(true);
+  });
+
+  test('registers touchstart listener on primary button', () => {
+    const calls = mock.getListenerCalls('primary-action');
+    const hasTouchStart = calls.some(([type]) => type === 'touchstart');
+    expect(hasTouchStart).toBe(true);
+  });
+
+  test('registers click listener on pause button', () => {
+    const calls = mock.getListenerCalls('pause-toggle');
+    const hasClick = calls.some(([type]) => type === 'click');
+    expect(hasClick).toBe(true);
+  });
+
+  test('registers touchstart listener on pause button', () => {
+    const calls = mock.getListenerCalls('pause-toggle');
+    const hasTouchStart = calls.some(([type]) => type === 'touchstart');
+    expect(hasTouchStart).toBe(true);
   });
 });
