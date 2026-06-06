@@ -68,7 +68,7 @@ function describeOverlay(model: OverlayModel): {
       return {
         kicker: 'Snake FPS',
         title: '第一人称 3D 贪吃蛇',
-        message: 'Space 开始 · A/D 或 ←/→ 转向 · Esc 暂停',
+        message: '点击「开始游戏」按钮或按 Space 开始',
         summary: `目标：在开放平面里持续吃食物，别撞墙，也别撞到自己。${highScoreLabel}`,
       };
     case 'paused':
@@ -82,7 +82,7 @@ function describeOverlay(model: OverlayModel): {
       return {
         kicker: 'Game Over',
         title: model.gameState.deathReason === 'self' ? '撞上了自己' : '撞上了边界',
-        message: '按 Space 快速重开，再挑战一次更高分。',
+        message: '点击「开始游戏」按钮或按 Space 快速重开。',
         summary: `本局 ${model.gameState.score} 分 · 长度 ${model.gameState.snake.length} · ${highScoreLabel}`,
       };
     default:

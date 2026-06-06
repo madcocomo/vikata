@@ -129,6 +129,14 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     onTurn: (turn) => session.queueTurn(turn),
   });
 
+  const overlayButtons = Array.from(doc.querySelectorAll('[data-role="overlay-primary-action"]'));
+  overlayButtons.forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      applyPrimaryAction();
+    });
+  });
+
   const handleResize = () => {
     renderer.resize(win.innerWidth, win.innerHeight);
     ensureAnimationFrame(true);
