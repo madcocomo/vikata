@@ -11,6 +11,7 @@ import { buildForwardPrediction, buildMinimapSnapshot } from '../game/core/perce
 import { SnakeGame } from '../game/core/snakeGame';
 import type { GridPosition, SnakeGameState, TickResult } from '../game/core/types';
 import { KeyboardController } from '../game/input/keyboard';
+import { TouchController } from '../game/input/touch';
 import { GameSession, type SessionPhase } from '../game/state/session';
 import { type RenderFeedbackTimers, shouldKeepAnimating } from './renderLoopPolicy';
 import { buildRenderFrame, getRenderAlpha } from '../render/three/animation';
@@ -19,6 +20,7 @@ import { HighScoreStore, type HighScoreSnapshot } from '../storage/highScore';
 import { GameHud, type HudFeedbackState } from '../ui/hud';
 import { Minimap } from '../ui/minimap';
 import { GameOverlays } from '../ui/overlays';
+import { TouchControls } from '../ui/touch-controls';
 
 interface LoopState {
   accumulatorMs: number;
@@ -112,6 +114,21 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     },
   });
 
+  const touchControls = new TouchControls(doc, {
+    onPrimaryAction: applyPrimaryAction,
+    onPauseToggle: () => {
+      sound.unlock();
+      session.togglePause();
+      syncUi();
+      ensureAnimationFrame(true);
+    },
+  });
+
+  const touch = new TouchController({
+    target: win,
+    onTurn: (turn) => session.queueTurn(turn),
+  });
+
   const handleResize = () => {
     renderer.resize(win.innerWidth, win.innerHeight);
     ensureAnimationFrame(true);
@@ -123,6 +140,8 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     }
 
     keyboard.dispose();
+    touch.dispose();
+    touchControls.dispose();
     win.removeEventListener('resize', handleResize);
     renderer.dispose();
   };
