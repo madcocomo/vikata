@@ -16,7 +16,7 @@ body {
 }
 
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   background:
     radial-gradient(circle at top, rgba(24, 139, 255, 0.15), transparent 45%),
@@ -30,7 +30,7 @@ canvas {
 
 .app-shell {
   position: relative;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .scene-canvas {
@@ -132,9 +132,9 @@ canvas {
 .status-strip {
   position: absolute;
   left: 50%;
-  bottom: 24px;
-  z-index: 20;
-  transform: translateX(-50%);
+  top: 50%;
+  z-index: 25;
+  transform: translate(-50%, -50%);
   min-width: min(90vw, 420px);
   padding: 12px 18px;
   border: 1px solid rgba(150, 195, 255, 0.2);
@@ -145,8 +145,10 @@ canvas {
   text-align: center;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
   pointer-events: none;
+  display: none;
 }
 
+.status-strip--desktop {\ display: inline; }
 .status-strip--mobile {
   display: none;
 }
@@ -156,26 +158,60 @@ canvas {
   inset: 0;
   z-index: 30;
   display: grid;
-  place-items: center;
-  padding: 24px;
+  place-items: center center;
+  padding: 16px;
   background: radial-gradient(circle, rgba(8, 16, 33, 0.24), rgba(2, 5, 14, 0.72));
   transition: opacity 180ms ease;
+  overflow-y: auto;
+}
+
+@media (max-width: 960px) {
+  .overlay-backdrop {
+    padding: 12px;
+    place-items: center center;
+  }
+
+  .overlay-card {
+    width: min(96vw, 560px);
+    max-height: 92dvh;
+    padding: 20px 16px;
+  }
+
+  .overlay-kicker {
+    font-size: 0.75rem;
+  }
+
+  .overlay-title {
+    font-size: clamp(1.4rem, 6vw, 2rem);
+  }
+
+  .overlay-message,
+  .overlay-message--mobile,
+  .overlay-summary {
+    margin: 10px 0 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
 }
 
 .overlay-backdrop.is-hidden {
   opacity: 0;
   visibility: hidden;
+  overflow: hidden;
 }
 
 .overlay-card {
   width: min(92vw, 560px);
-  padding: 30px 32px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 28px 30px;
   border: 1px solid rgba(132, 182, 255, 0.28);
   border-radius: 28px;
   background: rgba(6, 11, 24, 0.82);
   backdrop-filter: blur(20px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
   transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  scrollbar-width: thin;
 }
 
 .overlay-card--danger {
@@ -199,15 +235,30 @@ canvas {
 }
 
 .overlay-message,
+.overlay-message--mobile,
 .overlay-summary {
   margin: 14px 0 0;
   color: rgba(232, 239, 255, 0.82);
   line-height: 1.6;
 }
 
+.overlay-message--mobile {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .overlay-message {
+    display: none;
+  }
+  .overlay-message--mobile {
+    display: block;
+  }
+}
+
 .overlay-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .overlay-controls--mobile { display: none; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-.overlay-controls span {
+.overlay-controls span,
+.overlay-controls--mobile span {
   padding: 8px 12px;
   border: 1px solid rgba(111, 156, 255, 0.2);
   border-radius: 999px;
@@ -216,7 +267,8 @@ canvas {
   font-size: 0.86rem;
 }
 
-.overlay-controls .overlay-btn {
+.overlay-controls .overlay-btn,
+.overlay-controls--mobile .overlay-btn {
   padding: 10px 28px;
   border: 1px solid rgba(111, 156, 255, 0.35);
   border-radius: 999px;
@@ -227,13 +279,15 @@ canvas {
   transition: background 120ms ease, border-color 120ms ease;
 }
 
-.overlay-controls .overlay-btn--primary {
+.overlay-controls .overlay-btn--primary,
+.overlay-controls--mobile .overlay-btn--primary {
   border-color: rgba(111, 156, 255, 0.55);
   background: rgba(22, 108, 255, 0.45);
   font-weight: 600;
 }
 
-.overlay-controls .overlay-btn:hover {
+.overlay-controls .overlay-btn:hover,
+.overlay-controls--mobile .overlay-btn:hover {
   background: rgba(22, 108, 255, 0.65);
   border-color: rgba(111, 156, 255, 0.7);
 }
@@ -286,6 +340,10 @@ canvas {
     display: flex;
   }
 
+  .status-strip--desktop {
+    display: none;
+  }
+
   .status-strip--mobile {
     display: inline;
   }
@@ -293,26 +351,148 @@ canvas {
 
 @media (max-width: 960px) {
   .hud-panel {
-    top: 16px;
+    position: absolute;
+    top: auto;
+    padding: 8px 12px;
+    transform: translateY(-50%);
   }
 
   .hud-panel--left {
-    left: 16px;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: -12px;
   }
 
   .hud-panel--right {
-    right: 16px;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-right: -12px;
   }
 
   .stats-card,
   .minimap-card {
-    width: min(42vw, 260px);
+    width: min(38vw, 220px);
     min-width: 0;
   }
 
+  .stats-grid {
+    gap: 8px 12px;
+  }
+
+  .hud-label {
+    font-size: 0.7rem;
+  }
+
+  .stat-value {
+    font-size: 1rem;
+  }
+
   .status-strip {
-    bottom: 16px;
-    min-width: min(94vw, 420px);
+    display: block;
+    left: 50%;
+    top: auto;
+    bottom: 12px;
+    transform: translateX(-50%);
+    font-size: 0.8rem;
+    min-width: min(94vw, 380px);
+  }
+}
+
+/* 小竖屏设备（iPhone 竖屏等） */
+@media (max-width: 480px) {
+  .overlay-summary {
+    display: none;
+  }
+
+  .overlay-backdrop {
+    padding: 8px;
+  }
+
+  .overlay-card {
+    width: min(96vw, 560px);
+    max-height: 92dvh;
+    padding: 14px 12px;
+    border-radius: 20px;
+  }
+
+  .overlay-kicker {
+    font-size: 0.7rem;
+    margin: 0 0 6px;
+  }
+
+  .overlay-title {
+    font-size: 1.3rem;
+  }
+
+  .overlay-message,
+  .overlay-message--mobile,
+  .overlay-summary {
+    margin: 8px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .overlay-controls {
+    margin-top: 14px;
+    gap: 8px;
+  }
+
+  .overlay-controls .overlay-btn,
+  .overlay-controls--mobile .overlay-btn {
+    padding: 8px 20px;
+    font-size: 0.85rem;
+  }
+
+  .hud-panel {
+    display: none;
+  }
+
+  .status-strip {
+    bottom: 12px;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+
+  .touch-controls {
+    top: 4px;
+    padding: 6px 12px;
+  }
+
+  .touch-controls__btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* 移动端横屏：切换到移动端布局 */
+@media (max-width: 960px) and (orientation: landscape) {
+  .overlay-backdrop {
+    padding: 12px;
+  }
+
+  .overlay-card {
+    width: min(92vw, 560px);
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
+
+  .touch-controls {
+    display: flex;
+  }
+
+  .overlay-controls {
+    display: none;
+  }
+
+  .overlay-controls--mobile {
+    display: flex;
+  }
+
+  .stats-card,
+  .minimap-card {
+    width: min(30vw, 200px);
   }
 }
 
