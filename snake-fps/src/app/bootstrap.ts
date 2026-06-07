@@ -30,6 +30,13 @@ interface LoopState {
   predictionPath: GridPosition[];
 }
 
+// 移动端检测：基于触摸能力和 UA
+function isMobileDevice(win: Window): boolean {
+  if ('ontouchstart' in win || navigator.maxTouchPoints > 0) return true;
+  const ua = navigator.userAgent || '';
+  return /mobile|android|iphone|ipad|ipod|webos/i.test(ua);
+}
+
 export function bootstrap(doc: Document = document, win: Window = window): void {
   const canvas = getRequiredElement<HTMLCanvasElement>(doc, '#scene-canvas');
   const minimapCanvas = getRequiredElement<HTMLCanvasElement>(doc, '#minimap-canvas');
@@ -50,7 +57,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     const phase = session.getState().phase;
     hud.update(loopState.currentState, phase, highScore, getHudFeedback(feedback));
     minimap.render(buildMinimapSnapshot(loopState.currentState, { gridSize: DEFAULT_GRID_SIZE }));
-    overlays.update({ phase, gameState: loopState.currentState, highScore });
+    overlays.update({ phase, gameState: loopState.currentState, highScore, isMobile: mobile });
   };
 
   const ensureAnimationFrame = (resetClock = false) => {
@@ -114,6 +121,14 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     },
   });
 
+  const mobile = isMobileDevice(win);
+
+  const touch = new TouchController({
+    target: win,
+    onTurn: (turn) => session.queueTurn(turn),
+    noSwipe: mobile,
+  });
+
   const touchControls = new TouchControls(doc, {
     onPrimaryAction: applyPrimaryAction,
     onPauseToggle: () => {
@@ -124,10 +139,7 @@ export function bootstrap(doc: Document = document, win: Window = window): void 
     },
   });
 
-  const touch = new TouchController({
-    target: win,
-    onTurn: (turn) => session.queueTurn(turn),
-  });
+
 
   const overlayButtons = Array.from(doc.querySelectorAll('[data-role="overlay-primary-action"]'));
   overlayButtons.forEach((btn) => {
