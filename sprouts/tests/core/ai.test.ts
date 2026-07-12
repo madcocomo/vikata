@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { generateAICandidates } from '@/interaction/ai/candidates'
 import { scoreAIMove } from '@/interaction/ai/scoring'
 import { selectAIMove } from '@/interaction/ai/selectMove'
-import { hasLegalMove, validateMoveDraft } from '@/rules'
+import { applyMove, finishTurnOrDetectWinner, hasLegalMove, validateMoveDraft, type GameState } from '@/rules'
 import {
   degreeDeadState,
   finalPairState,
@@ -56,6 +56,24 @@ describe('heuristic AI', () => {
       state: expect.objectContaining({ status: 'playing' }),
       status: 'synthesis-failed'
     })
+  })
+
+  test('continues deterministic play when topology still has legal moves', () => {
+    let state: GameState = freshState()
+    let seed = 1
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+
+    for (let turn = 0; turn < 10 && state.status === 'playing'; turn++) {
+      const draft = selectAIMove(state, { rng })
+      if (!draft) {
+        expect(hasLegalMove(state).available).toBe(false)
+        break
+      }
+      state = finishTurnOrDetectWinner(applyMove(state, draft, { id: `ai-${turn}`, now: turn }))
+    }
   })
 
   test('immediate winning move scores above a neutral opening move', () => {

@@ -19,7 +19,9 @@ export function deriveRegionPartition(graph: EmbeddedGraph): RegionPartition {
   const adjacency = buildSectorAdjacency(vertexInfo, graph)
   const fragmentIds = assignRegionIds(adjacency)
   const fragmentSideIds = buildSegmentRegionIds(graph, vertexInfo, fragmentIds)
-  const sectorRegionIds = mergeDisconnectedFragments(graph, vertexInfo, fragmentIds, fragmentSideIds)
+  const sectorRegionIds = drawableComponentCount(graph) > 1
+    ? mergeDisconnectedFragments(graph, vertexInfo, fragmentIds, fragmentSideIds)
+    : fragmentIds
   return {
     regionIds: unique(Object.values(sectorRegionIds)),
     segmentRegionIds: buildSegmentRegionIds(graph, vertexInfo, sectorRegionIds),
@@ -71,6 +73,38 @@ function buildSectorAdjacency(vertexInfo: Record<string, VertexSectorInfo>, grap
     connect(adjacency, from?.right, to?.left)
   })
   return adjacency
+}
+
+function drawableComponentCount(graph: EmbeddedGraph) {
+  const adjacency = new Map<string, Set<string>>()
+  graph.segments.filter((segment) => segment.kind !== 'boundary').forEach((segment) => {
+    connectVertices(adjacency, segment.fromVertexId, segment.toVertexId)
+  })
+  let count = 0
+  const visited = new Set<string>()
+  for (const vertexId of adjacency.keys()) {
+    if (visited.has(vertexId)) continue
+    count += 1
+    visitVertices(vertexId, adjacency, visited)
+  }
+  return count
+}
+
+function connectVertices(adjacency: Map<string, Set<string>>, left: string, right: string) {
+  if (!adjacency.has(left)) adjacency.set(left, new Set())
+  if (!adjacency.has(right)) adjacency.set(right, new Set())
+  adjacency.get(left)!.add(right)
+  adjacency.get(right)!.add(left)
+}
+
+function visitVertices(start: string, adjacency: Map<string, Set<string>>, visited: Set<string>) {
+  const stack = [start]
+  while (stack.length) {
+    const current = stack.pop()!
+    if (visited.has(current)) continue
+    visited.add(current)
+    adjacency.get(current)?.forEach((next) => { if (!visited.has(next)) stack.push(next) })
+  }
 }
 
 function connect(adjacency: Map<string, Set<string>>, left?: string, right?: string) {
