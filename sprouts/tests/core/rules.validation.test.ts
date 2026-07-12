@@ -36,6 +36,19 @@ describe('validateMoveDraft', () => {
     expect(validateMoveDraft(state, draft)).toMatchObject({ ok: false, reason: 'TOUCHES_NODE' })
   })
 
+  test('rejects immediate backtracking over the same line segment', () => {
+    const state = freshState()
+    const [from, to] = state.nodes
+    const draft = {
+      fromNodeId: from.id,
+      toNodeId: to.id,
+      polyline: [from.position, { x: to.position.x + 140, y: to.position.y }, to.position],
+      sproutPoint: { x: 445, y: to.position.y }
+    }
+
+    expect(validateMoveDraft(state, draft)).toMatchObject({ ok: false, reason: 'LINE_INTERSECTION' })
+  })
+
   test('rejects invalid sprout placement', () => {
     const state = freshState()
     const draft = { ...legalOpeningDraft(state), sproutPoint: state.nodes[0].position }

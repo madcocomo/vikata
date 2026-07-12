@@ -1,9 +1,9 @@
 import { ENDPOINT_CLEARANCE, GEOMETRY_TOLERANCE, MIN_SPROUT_ENDPOINT_DISTANCE } from '../constants'
 import { polylineTouchesAnyNode } from '../geometry/collision'
 import { hasSelfIntersection, findPolylineIntersection } from '../geometry/intersections'
-import { distance, isPointInBounds } from '../geometry/math'
+import { distance, isPointInBounds, pointToSegmentDistance } from '../geometry/math'
 import { locatePointOnPolyline, polylineLength } from '../geometry/polyline'
-import type { GameState, MoveDraft, ValidationResult } from '../models'
+import type { GameState, MoveDraft, Point, ValidationResult } from '../models'
 import { canUseEndpoints } from './degree'
 
 export function validateMoveDraft(state: GameState, draft: MoveDraft): ValidationResult {
@@ -14,6 +14,7 @@ export function validateMoveDraft(state: GameState, draft: MoveDraft): Validatio
   if (!draft.polyline.every(isPointInBounds)) return fail('OUT_OF_BOUNDS', '线条超出棋盘')
   if (!isValidSprout(draft)) return fail('INVALID_SPROUT_POSITION', '新芽点必须在线中间')
   if (polylineTouchesAnyNode(draft.polyline, state.nodes, [draft.fromNodeId, draft.toNodeId])) return fail('TOUCHES_NODE', '线不能穿过其他芽点')
+  if (hasImmediateBacktracking(draft.polyline)) return fail('LINE_INTERSECTION', '线不能自相交')
   if (intersectsExistingStroke(state, draft)) return fail('LINE_INTERSECTION', '线不能与已有线相交')
   if (hasSelfIntersection(draft.polyline, endpoints.from.position)) return fail('LINE_INTERSECTION', '线不能自相交')
   return { ok: true }
@@ -37,6 +38,17 @@ function isValidSprout(draft: MoveDraft): boolean {
   const location = locatePointOnPolyline(draft.polyline, draft.sproutPoint, GEOMETRY_TOLERANCE + 2)
   if (!location.ok || length < MIN_SPROUT_ENDPOINT_DISTANCE * 2) return false
   return location.lengthAtPoint >= MIN_SPROUT_ENDPOINT_DISTANCE && length - location.lengthAtPoint >= MIN_SPROUT_ENDPOINT_DISTANCE
+}
+
+function hasImmediateBacktracking(polyline: Point[]): boolean {
+  for (let index = 1; index < polyline.length - 1; index++) {
+    const previous = polyline[index - 1]
+    const current = polyline[index]
+    const next = polyline[index + 1]
+    const dot = (current.x - previous.x) * (next.x - current.x) + (current.y - previous.y) * (next.y - current.y)
+    if (dot < 0 && pointToSegmentDistance(next, previous, current) <= GEOMETRY_TOLERANCE) return true
+  }
+  return false
 }
 
 function intersectsExistingStroke(state: GameState, draft: MoveDraft): boolean {
