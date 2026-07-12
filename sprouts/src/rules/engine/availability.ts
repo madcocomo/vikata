@@ -24,15 +24,7 @@ export function enumerateEndpointPairs(state: GameState): EndpointPair[] {
 
 export function buildCandidateDrafts(state: GameState, from: GameNode, to: GameNode): MoveDraft[] {
   const paths = from.id === to.id ? selfLoopPaths(from) : directAndBentPaths(from.position, to.position)
-  return paths.map((path) => {
-    const polyline = simplifyPolyline(path, 2)
-    return {
-      fromNodeId: from.id,
-      toNodeId: to.id,
-      polyline,
-      sproutPoint: pointAtPolylineRatio(polyline, 0.5)
-    }
-  })
+  return paths.map((path) => toDraft(from, to, simplifyPolyline(path, 2)))
 }
 
 function findFirstLegalCandidate(state: GameState, pairs: EndpointPair[]) {
@@ -44,20 +36,30 @@ function findFirstLegalCandidate(state: GameState, pairs: EndpointPair[]) {
   return null
 }
 
+function toDraft(from: GameNode, to: GameNode, polyline: Point[]): MoveDraft {
+  return {
+    fromNodeId: from.id,
+    toNodeId: to.id,
+    polyline,
+    sproutPoint: pointAtPolylineRatio(polyline, 0.5)
+  }
+}
+
 function directAndBentPaths(from: Point, to: Point): Point[][] {
   const midX = (from.x + to.x) / 2
   const midY = (from.y + to.y) / 2
   const bend = Math.max(NODE_CLEARANCE * 4, Math.min(160, Math.abs(from.x - to.x) + 80))
+  const edgeInset = NODE_CLEARANCE / 8
   return [
     [from, to],
     [from, { x: midX, y: clamp(midY - bend, 0, BOARD_HEIGHT) }, to],
     [from, { x: midX, y: clamp(midY + bend, 0, BOARD_HEIGHT) }, to],
     [from, { x: clamp(midX - bend, 0, BOARD_WIDTH), y: midY }, to],
     [from, { x: clamp(midX + bend, 0, BOARD_WIDTH), y: midY }, to],
-    [from, { x: from.x, y: 0 }, { x: to.x, y: 0 }, to],
-    [from, { x: from.x, y: BOARD_HEIGHT }, { x: to.x, y: BOARD_HEIGHT }, to],
-    [from, { x: 0, y: from.y }, { x: 0, y: to.y }, to],
-    [from, { x: BOARD_WIDTH, y: from.y }, { x: BOARD_WIDTH, y: to.y }, to]
+    [from, { x: from.x, y: edgeInset }, { x: to.x, y: edgeInset }, to],
+    [from, { x: from.x, y: BOARD_HEIGHT - edgeInset }, { x: to.x, y: BOARD_HEIGHT - edgeInset }, to],
+    [from, { x: edgeInset, y: from.y }, { x: edgeInset, y: to.y }, to],
+    [from, { x: BOARD_WIDTH - edgeInset, y: from.y }, { x: BOARD_WIDTH - edgeInset, y: to.y }, to]
   ]
 }
 
