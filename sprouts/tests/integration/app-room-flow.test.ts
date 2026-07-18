@@ -23,6 +23,7 @@ describe('app room flow wiring', () => {
     const homeGraph = scanImportGraph(join(projectRoot, 'src/app/pages/home'), { projectRoot })
     const roomGraph = scanImportGraph(join(projectRoot, 'src/app/pages/room'), { projectRoot })
     const allowed = new Set([
+      'src/app/composables/aiGameQuery.ts',
       'src/app/stores/player.ts',
       'src/app/stores/session.ts',
       'src/interaction/index.ts',

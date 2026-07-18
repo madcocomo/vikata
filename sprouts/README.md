@@ -45,17 +45,20 @@ Sprouts 是一种由 John H. Conway 与 Michael S. Paterson 在 20 世纪 60 年
 
 注：本 README 为对公开资料的中文归纳与转述，建议查阅上述链接获取更完整的背景与证明。
 
-## v1 微信小程序实现
+## V2 无边界矢量实现
 
-本目录现在包含一个 uni-app + Vue 3 + TypeScript 的 Sprouts 微信小程序实现，v1 固定 3 个初始点，支持：
+本目录包含一个 uni-app + Vue 3 + TypeScript 的 Sprouts 微信小程序实现。V2 固定 3 个初始点，并将无边界数学平面上的理想节点与零宽矢量边作为唯一权威状态，支持：
 
-- 人机对战入口、本地启发式 AI 与统一 `GameSession` 对局契约。
-- 好友房间入口、房间码/分享路径、CloudBase 云函数源码。
-- Canvas 自由拖线、端点吸附、当前线重画/失败重试。
-- 纯 `src/rules` 规则引擎：拓扑可行动作判定、具体折线几何校验、度数校验、落子应用、自动胜负判断。
+- 人机对战入口（可选 2–9 个初始芽点、玩家/AI 先手）、本地启发式 AI 与统一 `GameSession` 对局契约。
+- 好友房间入口、房间码/分享路径、CloudBase 云函数源码（在线房固定 3 芽点、黑方先行）。
+- Camera 独立的 Canvas 矢量重绘、空闲平移/缩放、适应全部内容、端点吸附和当前线重画。
+- 开局空棋盘使用宽松 fit padding，初始点约占视图 1/4 面积，便于向点围成区域外画线。
+- 双方线颜色不同：黑方深色 `#1f2933`，白方蓝色 `#2563eb`（按 `createdBySide` 或 moveId 奇偶推导）。
+- 接近有效端点时精确吸附；保存时仅做一次屏幕空间擦边避让，除此之外保留用户手绘轨迹；画线期间 Camera 锁定。
+- 纯 `src/rules` V2 规则引擎：稳健零宽谓词、无边界 face 分析、精确拆边、度数与胜负判定。
 - `src/rendering` 棋盘渲染与输入映射模块，独立于 Pinia / CloudBase / 对局编排。
-- `src/interaction` 本地 AI、在线房间客户端、共享 DTO / reason contract，以及本地/在线 `GameSession` 实现。
-- 云函数 `submitMove` 复用 `src/rules` 与 `src/interaction/contracts` 做服务端权威校验。
+- `src/interaction` 基于共同 face 路由的本地 AI、可恢复 AI 重试、在线房间客户端及统一 `GameSession`。
+- V2 客户端和云函数共享版本化协议；旧 V1 房间明确返回 `UNSUPPORTED_STATE_VERSION`，不执行迁移。
 
 ### 安装与本地验证
 
@@ -82,15 +85,36 @@ npm run verify
 | `npm run build:mp-weixin` | 构建微信小程序产物到 `dist/build/mp-weixin`。 |
 | `npm run dev:mp-weixin` | 启动微信小程序开发构建；长时间运行时建议放入 tmux。 |
 
+### H5 画线诊断
+
+浏览器 Console 诊断默认关闭。遇到画线误判时运行：
+
+```js
+sproutsDebug.enable()  // 开启并持久化到刷新后的页面
+// 复现一次问题
+await sproutsDebug.copy() // 复制可直接提交的 JSON 诊断信息（剪贴板失败时自动回退并打印到 Console）
+sproutsDebug.disable() // 关闭并取消持久化
+```
+
+也可使用 `sproutsDebug.status()` 查看状态、`sproutsDebug.dump()` 直接返回 JSON、`sproutsDebug.clear()` 清空历史。诊断记录最多保留最近 100 条，包含实时拒绝上下文、原始/避让后/最终提交草稿，以及本地人机对局的完整 `GameState` 和权威校验结果。
+
 ### 微信/CloudBase 配置
 
-仓库不会提交真实 appid、CloudBase envId 或密钥。首次联调在线房间前需要本地配置：
+仓库不会提交真实 appid、CloudBase envId 或密钥。`src/manifest.json` 和 `src/interaction/online/cloudInit.ts` 已加入 `.gitignore`，本地配置步骤如下：
 
-1. 在 `src/manifest.json` 的 `mp-weixin.appid` 中填入本地开发用 appid（不要提交真实值）。
-2. 在 `src/interaction/online/cloudInit.ts` 本地填入或注入 CloudBase envId（不要提交真实值）。
+1. 复制模板并填入真实值：
+   ```bash
+   cp .env.example .env
+   # 编辑 .env，填入 VITE_WECHAT_APPID 和 VITE_CLOUDBASE_ENV_ID
+   ```
+2. 本地同步到构建入口（或运行构建时由工具自动读取 `.env`）：
+   - `src/manifest.json` 的 `mp-weixin.appid` 填入真实 appid
+   - `src/interaction/online/cloudInit.ts` 的 `CLOUDBASE_ENV_ID` 填入真实 envId
 3. 运行 `npm run build:cloud`，用微信开发者工具上传 `cloudfunctions/dist` 下的云函数。
 4. 确认云数据库存在 `rooms` 集合。
 5. 使用两个微信开发者工具账号/设备测试创建房间、分享加入、轮流提交走法。
+
+**注意**：`.env` 已加入 `.gitignore`，请确保真实值不会出现在任何提交中。
 
 ### 代码结构
 
@@ -115,9 +139,11 @@ tests/                     architecture / contracts / integration / cloudfunctio
 - `cloudfunctions/src` 只允许依赖 `src/rules` 与 `src/interaction/contracts`，不接触 app / rendering 代码。
 - 这套边界与演进依据记录在 `docs/superpowers/specs/2026-05-04-sprouts-architecture-boundaries-design.md`；后续涉及分层、入口或依赖方向的变更，优先更新该设计文档。
 
-### v1 已知限制
+### V2 长期不变量与已知限制
 
-- 终局判定与 `hasLegalMove()` 已改为基于拓扑可连接性，不再把候选折线搜索当作“是否存在合法走法”的证明。
-- AI 的代表性走法生成仍是工程化路径合成；若拓扑上仍有合法走法但当前合成器无法产出具体 `MoveDraft`，会显式报出 AI 错误而不是误判终局。
-- 在线对战需要开发者本地配置 appid/envId 后才能在微信开发者工具或真机验证。
-- v1 不包含随机匹配、历史战绩、复盘、反常制或可选初始点数。
+- `GameState` 只保存 `schemaVersion: 2`、理想节点和拆分后的零宽 `edges`；Camera、显示尺寸和 face 缓存不得持久化。
+- `hasLegalMove()` 只枚举共享数学面的端点对，不调用路线合成；AI 路线始终再次经过权威校验。
+- 规则结果应保持平移、旋转、正比例缩放和 Camera 独立性。
+- 在线对战仍需开发者本地配置 appid/envId；真实值不得提交。
+- 微信普通设备约 100ms 首帧目标需要在开发者工具/真机环境复验；自动化 H5 热路径作为日常回归证据。
+- 当前不包含随机匹配、历史战绩、复盘、反常制；在线房间的初始芽点数与先后手固定。

@@ -1,42 +1,28 @@
 import type { Point } from '@/rules'
+import { screenToWorld } from '../camera/camera'
+import type { CameraState, Viewport } from '../camera/types'
+import { DEFAULT_VIEWPORT_ASPECT } from '../constants'
 
-interface Size {
-  width: number
-  height: number
-}
-
-interface Rect extends Size {
+interface Rect extends Viewport {
   left: number
   top: number
 }
 
 export function computeCanvasBox(options: {
   containerWidth: number
-  boardWidth: number
-  boardHeight: number
   maxWidth?: number
   horizontalInset?: number
-}): Size {
-  const { containerWidth, boardWidth, boardHeight, maxWidth = boardWidth, horizontalInset = 4 } = options
-  const width = Math.min(Math.max(1, containerWidth - horizontalInset), maxWidth)
-  const height = Math.floor(width * boardHeight / boardWidth)
-  return { width: Math.floor(width), height }
+  aspectRatio?: number
+}): Viewport {
+  const { containerWidth, maxWidth = 750, horizontalInset = 4, aspectRatio = DEFAULT_VIEWPORT_ASPECT } = options
+  const width = Math.floor(Math.min(Math.max(1, containerWidth - horizontalInset), maxWidth))
+  return { width, height: Math.floor(width / aspectRatio) }
 }
 
-export function mapElementPointToBoard(point: Point, css: Size, board: Size): Point {
-  return {
-    x: clamp((point.x / Math.max(1, css.width)) * board.width, 0, board.width),
-    y: clamp((point.y / Math.max(1, css.height)) * board.height, 0, board.height)
-  }
+export function mapElementPointToWorld(point: Point, viewport: Viewport, camera: CameraState): Point {
+  return screenToWorld(point, camera, viewport)
 }
 
-export function mapClientPointToBoard(point: Point, rect: Rect, board: Size): Point {
-  return {
-    x: clamp(((point.x - rect.left) / Math.max(1, rect.width)) * board.width, 0, board.width),
-    y: clamp(((point.y - rect.top) / Math.max(1, rect.height)) * board.height, 0, board.height)
-  }
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value))
+export function mapClientPointToWorld(point: Point, rect: Rect, camera: CameraState): Point {
+  return screenToWorld({ x: point.x - rect.left, y: point.y - rect.top }, camera, { width: rect.width, height: rect.height })
 }

@@ -1,4 +1,5 @@
-import type { GameState, MoveDraft } from '../models'
+import { splitPolylineAtLocation } from '../geometry/polyline'
+import type { GameState, MoveDraft, VectorEdge } from '../models'
 import { otherSide } from '../models'
 import { endpointDegreeDelta } from './degree'
 import { validateMoveDraft } from './validation'
@@ -14,6 +15,7 @@ export function applyMove(state: GameState, draft: MoveDraft, options: ApplyMove
   const moveNo = state.moveNo + 1
   const moveId = options.id ?? `m${moveNo}`
   const sproutNodeId = `${moveId}-sprout`
+  const split = splitPolylineAtLocation(draft.polyline, draft.sprout)
   const updatedNodes = state.nodes.map((node) => ({
     ...node,
     position: { ...node.position },
@@ -21,8 +23,12 @@ export function applyMove(state: GameState, draft: MoveDraft, options: ApplyMove
   }))
   return {
     ...state,
-    nodes: [...updatedNodes, { id: sproutNodeId, position: { ...draft.sproutPoint }, degree: 2, createdByMoveId: moveId }],
-    strokes: [...state.strokes, createStroke(moveId, sproutNodeId, draft)],
+    nodes: [...updatedNodes, { id: sproutNodeId, position: { ...split.point }, degree: 2, createdByMoveId: moveId }],
+    edges: [
+      ...state.edges.map(cloneEdge),
+      createEdge(`${moveId}:a`, draft.fromNodeId, sproutNodeId, split.before, moveId, state.currentTurn),
+      createEdge(`${moveId}:b`, sproutNodeId, draft.toNodeId, split.after, moveId, state.currentTurn)
+    ],
     currentTurn: otherSide(state.currentTurn),
     moveNo,
     status: 'playing',
@@ -31,13 +37,10 @@ export function applyMove(state: GameState, draft: MoveDraft, options: ApplyMove
   }
 }
 
-function createStroke(moveId: string, sproutNodeId: string, draft: MoveDraft) {
-  return {
-    id: `stroke-${moveId}`,
-    fromNodeId: draft.fromNodeId,
-    toNodeId: draft.toNodeId,
-    sproutNodeId,
-    polyline: draft.polyline.map((point) => ({ ...point })),
-    createdByMoveId: moveId
-  }
+function createEdge(id: string, fromNodeId: string, toNodeId: string, polyline: VectorEdge['polyline'], createdByMoveId: string, createdBySide: VectorEdge['createdBySide']): VectorEdge {
+  return { id: `edge-${id}`, fromNodeId, toNodeId, polyline: polyline.map((point) => ({ ...point })), createdByMoveId, createdBySide }
+}
+
+function cloneEdge(edge: VectorEdge): VectorEdge {
+  return { ...edge, polyline: edge.polyline.map((point) => ({ ...point })) }
 }

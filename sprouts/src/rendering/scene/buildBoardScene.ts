@@ -1,26 +1,34 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, remainingDegree, type GameState } from '@/rules'
+import { remainingDegree, type GameState, type PlayerSide, type VectorEdge } from '@/rules'
+import { EDGE_COLOR_BLACK, EDGE_COLOR_WHITE } from '../constants'
 import type { BoardScene, BoardSceneAnimation, BuildBoardSceneOptions } from './types'
 
 export function buildBoardScene(state: GameState, options: BuildBoardSceneOptions = {}): BoardScene {
   return {
-    width: BOARD_WIDTH,
-    height: BOARD_HEIGHT,
     moveNo: state.moveNo,
     nodes: state.nodes.map((node) => ({
       id: node.id,
       position: { ...node.position },
       degree: node.degree,
-      remainingDegree: remainingDegree(node),
-      showEndpointClearance: node.degree > 0
+      remainingDegree: remainingDegree(node)
     })),
-    strokes: state.strokes.map((stroke) => ({
-      id: stroke.id,
-      polyline: stroke.polyline.map((point) => ({ ...point })),
-      color: '#1f2933',
-      width: 5
+    edges: state.edges.map((edge) => ({
+      id: edge.id,
+      polyline: edge.polyline.map((point) => ({ ...point })),
+      color: edgeColor(edge)
     })),
     aiAnimation: buildAnimation(options)
   }
+}
+
+function edgeColor(edge: VectorEdge): string {
+  const side = edge.createdBySide ?? sideFromMoveId(edge.createdByMoveId)
+  return side === 'white' ? EDGE_COLOR_WHITE : EDGE_COLOR_BLACK
+}
+
+function sideFromMoveId(moveId: string | undefined): PlayerSide | null {
+  const match = /^m(\d+)$/.exec(moveId ?? '')
+  if (!match) return null
+  return Number(match[1]) % 2 === 1 ? 'black' : 'white'
 }
 
 function buildAnimation(options: BuildBoardSceneOptions): BoardSceneAnimation | null {

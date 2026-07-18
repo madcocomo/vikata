@@ -1,52 +1,63 @@
 import type { Point } from '../models'
 
-export type EmbeddedVertexKind = 'boundary-corner' | 'boundary-point' | 'node' | 'bend'
-export type EmbeddedSegmentKind = 'boundary' | 'boundary-attachment' | 'stroke'
-export type BoundaryEdge = 'top' | 'right' | 'bottom' | 'left'
-
 export interface EmbeddedVertex {
   id: string
   point: Point
-  kind: EmbeddedVertexKind
-  nodeId?: string
-  incidentSegmentIds: string[]
+  nodeIds: string[]
+  outgoingHalfEdgeIds: string[]
 }
 
 export interface EmbeddedSegment {
   id: string
+  edgeId: string
   fromVertexId: string
   toVertexId: string
   from: Point
   to: Point
-  kind: EmbeddedSegmentKind
-  strokeId?: string
-}
-
-export interface EmbeddedBoundary {
-  top: string[]
-  right: string[]
-  bottom: string[]
-  left: string[]
 }
 
 export interface EmbeddedGraph {
   vertices: Record<string, EmbeddedVertex>
   segments: EmbeddedSegment[]
-  boundary: EmbeddedBoundary
   nodeVertexIds: Record<string, string>
 }
 
-export interface SegmentRegionIds {
-  left?: string
-  right?: string
+export interface VectorHalfEdge {
+  id: string
+  segmentId: string
+  fromVertexId: string
+  toVertexId: string
+  twinId: string
+  nextId: string
+  boundaryWalkId: string
+  faceId: string
 }
 
-export interface RegionPartition {
-  regionIds: string[]
-  segmentRegionIds: Record<string, SegmentRegionIds>
-  vertexRegionIds: Record<string, string[]>
+export interface BoundaryWalk {
+  id: string
+  halfEdgeIds: string[]
+  points: Point[]
+  signedArea: number
+  faceId: string
 }
 
-export interface TopologyAnalysis {
-  nodeRegionIds: Record<string, string[]>
+export interface VectorFace {
+  id: string
+  unbounded: boolean
+  boundaryWalkIds: string[]
+}
+
+export interface FaceSector {
+  vertexId: string
+  faceId: string
+  incomingHalfEdgeId: string
+  outgoingHalfEdgeId: string
+}
+
+export interface VectorAnalysis {
+  graph: EmbeddedGraph
+  halfEdges: Record<string, VectorHalfEdge>
+  boundaryWalks: BoundaryWalk[]
+  faces: VectorFace[]
+  nodeFaceIds: Record<string, string[]>
 }

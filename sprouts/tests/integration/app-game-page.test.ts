@@ -17,6 +17,7 @@ describe('app game page wiring', () => {
   test('app game page uses only app files plus public rendering/rules APIs', () => {
     const graph = scanImportGraph(join(projectRoot, 'src/app/pages/game'), { projectRoot })
     const allowed = new Set([
+      'src/app/composables/aiGameQuery.ts',
       'src/app/composables/useBoardDraft.ts',
       'src/app/stores/session.ts',
       'src/rendering/index.ts',

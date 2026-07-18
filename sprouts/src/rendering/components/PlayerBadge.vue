@@ -1,19 +1,21 @@
 <template>
   <view class="badge" :class="{ active }">
-    <view class="stone" :class="side" />
+    <view class="stone" :style="{ background: stoneColor }" />
     <view class="texts">
-      <text class="name">{{ name || defaultName }}</text>
-      <text class="meta">{{ side === 'black' ? '黑方' : '白方' }}{{ active ? ' · 当前回合' : '' }}</text>
+      <text class="name">{{ name || sideName }}</text>
+      <text class="meta">{{ sideName }}{{ active ? ' · 当前回合' : '' }}</text>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { EDGE_COLOR, SIDE_NAME } from '@/rendering/constants'
 import type { PlayerSide } from '@/rules'
 
 const props = defineProps<{ side: PlayerSide; name?: string; active?: boolean }>()
-const defaultName = computed(() => (props.side === 'black' ? '玩家 / 黑方' : 'AI / 白方'))
+const sideName = computed(() => SIDE_NAME[props.side])
+const stoneColor = computed(() => EDGE_COLOR[props.side])
 </script>
 
 <style scoped lang="scss">
@@ -37,14 +39,6 @@ const defaultName = computed(() => (props.side === 'black' ? '玩家 / 黑方' :
   height: 34rpx;
   border: 3rpx solid #1f2933;
   border-radius: 999rpx;
-}
-
-.black {
-  background: #1f2933;
-}
-
-.white {
-  background: #fffaf0;
 }
 
 .texts {

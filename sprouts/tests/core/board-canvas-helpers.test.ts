@@ -1,36 +1,63 @@
-import { describe, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, test, vi } from 'vitest'
+import { createFrameScheduler } from '@/rendering'
+
+const testFile = fileURLToPath(import.meta.url)
+const projectRoot = resolve(dirname(testFile), '../..')
 
 describe('board canvas helpers', () => {
-  test('computes canvas size by available width instead of squeezing by viewport height', async () => {
-    const rendering = (await import('@/rendering')) as Record<string, any>
-    expect(rendering.computeCanvasBox).toBeTypeOf('function')
-    if (typeof rendering.computeCanvasBox !== 'function') return
-
-    expect(rendering.computeCanvasBox({ containerWidth: 477, boardWidth: 750, boardHeight: 1000 })).toEqual({ width: 473, height: 630 })
-    expect(rendering.computeCanvasBox({ containerWidth: 900, boardWidth: 750, boardHeight: 1000 })).toEqual({ width: 750, height: 1000 })
+  test('draws against the canvas inside the mounted mini-program component', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).toContain('const componentInstance = getCurrentInstance()')
+    expect(source).toContain('componentInstance?.proxy?.$nextTick(renderBoard)')
+    expect(source).toContain("uni.createCanvasContext('sprouts-board', componentInstance)")
   })
 
-  test('maps element-relative touch point to logical board point', async () => {
-    const rendering = (await import('@/rendering')) as Record<string, any>
-    expect(rendering.mapElementPointToBoard).toBeTypeOf('function')
-    if (typeof rendering.mapElementPointToBoard !== 'function') return
+  test('coalesces repeated draw requests into one animation frame', () => {
+    const frames: Array<() => void> = []
+    const draw = vi.fn()
+    const schedule = createFrameScheduler((callback) => { frames.push(callback); return frames.length }, draw)
 
-    const point = rendering.mapElementPointToBoard({ x: 109.5, y: 146 }, { width: 219, height: 292 }, { width: 750, height: 1000 })
-    expect(point.x).toBeCloseTo(375)
-    expect(point.y).toBeCloseTo(500)
+    schedule()
+    schedule()
+    schedule()
+    expect(frames).toHaveLength(1)
+    frames[0]()
+    expect(draw).toHaveBeenCalledTimes(1)
+    schedule()
+    expect(frames).toHaveLength(2)
   })
 
-  test('maps client point with DOM rect to logical board point', async () => {
-    const rendering = (await import('@/rendering')) as Record<string, any>
-    expect(rendering.mapClientPointToBoard).toBeTypeOf('function')
-    if (typeof rendering.mapClientPointToBoard !== 'function') return
+  test('lets uni-app handle H5 device-pixel scaling exactly once', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).not.toContain('ctx.scale?.(')
+  })
 
-    const point = rendering.mapClientPointToBoard(
-      { x: 140.5 + (240 / 750) * 219, y: 294.6484375 + (360 / 1000) * 292 },
-      { left: 140.5, top: 294.6484375, width: 219, height: 292 },
-      { width: 750, height: 1000 }
-    )
-    expect(point.x).toBeCloseTo(240)
-    expect(point.y).toBeCloseTo(360)
+  test('uses a shallow scene watcher instead of a deep first-frame watcher', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).not.toContain("watch(() => props.scene, drawBoard, { deep: true })")
+    expect(source).toContain('requestLayoutFrame(fitToContent)')
+  })
+
+  test('records raw, adjusted, and submitted drafts for optional console diagnostics', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).toContain("recordSproutsDebug('draft-prepared'")
+    expect(source).toContain('rawDraft')
+    expect(source).toContain('adjustedDraft')
+    expect(source).toContain('submittedDraft')
+  })
+
+  test('silently ignores zero-length extensions after snapping to the target', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).toMatch(/import \{[^}]*pointsEqual[^}]*\} from '@\/rules'/)
+    expect(source).toMatch(/if \(pointsEqual\(sampled\.value\[sampled\.value\.length - 1\], targetPoint\)\) return/)
+  })
+
+  test('fits an empty board with generous padding so initial sprouts sit near the center', () => {
+    const source = readFileSync(resolve(projectRoot, 'src/rendering/components/BoardCanvas.vue'), 'utf8')
+    expect(source).toContain('contentFitPadding')
+    expect(source).toMatch(/fitCamera\(points, viewport\.value, contentFitPadding\(viewport\.value, props\.scene\.edges\.length > 0\)\)/)
   })
 })

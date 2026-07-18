@@ -8,6 +8,7 @@ import { createFakeOnlineRoomClient } from './support/fakeOnlineRoomClient'
 function createRoom(): RoomDocument {
   const gameState = createInitialGameState()
   return {
+    schemaVersion: 2,
     roomId: 'room-1',
     status: 'playing',
     mode: 'online',
@@ -25,6 +26,11 @@ function createRoom(): RoomDocument {
 }
 
 describe('online room session', () => {
+  test('rejects an incompatible room before starting a watcher', () => {
+    const room = { ...createRoom(), schemaVersion: 1 } as any
+    expect(() => createOnlineRoomSession({ client: createFakeOnlineRoomClient(room), room, playerSide: 'black' })).toThrow('UNSUPPORTED_STATE_VERSION')
+  })
+
   test('satisfies the shared GameSession contract with a fake room client', async () => {
     await runGameSessionContract(
       () => {
@@ -38,7 +44,7 @@ describe('online room session', () => {
           fromNodeId: from.id,
           toNodeId: to.id,
           polyline: [from.position, { x: 375, y: 260 }, to.position],
-          sproutPoint: { x: 375, y: 260 }
+          sprout: { segmentIndex: 0, t: 1 }
         }
       },
       {
@@ -59,7 +65,7 @@ describe('online room session', () => {
       fromNodeId: from.id,
       toNodeId: to.id,
       polyline: [from.position, { x: 375, y: 260 }, to.position],
-      sproutPoint: { x: 375, y: 260 }
+      sprout: { segmentIndex: 0, t: 1 }
     })
 
     expect(session.getSnapshot().state.moveNo).toBe(1)

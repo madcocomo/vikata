@@ -11,6 +11,23 @@
         <input v-model="roomId" class="room-input" placeholder="输入房间码" />
         <button class="ink-button compact" :loading="loading" @click="goJoinRoom">加入房间</button>
       </view>
+      <view class="ai-options">
+        <view class="option-row">
+          <text class="option-label">初始芽点</text>
+          <view class="stepper">
+            <button class="step-btn" :disabled="sprouts <= MIN_SPROUTS" @click="decreaseSprouts">−</button>
+            <text class="step-value">{{ sprouts }}</text>
+            <button class="step-btn" :disabled="sprouts >= MAX_SPROUTS" @click="increaseSprouts">+</button>
+          </view>
+        </view>
+        <view class="option-row">
+          <text class="option-label">先后手</text>
+          <view class="seg">
+            <text class="seg-item" :class="{ active: firstMove === 'me' }" @click="firstMove = 'me'">我先手</text>
+            <text class="seg-item" :class="{ active: firstMove === 'ai' }" @click="firstMove = 'ai'">AI 先手</text>
+          </view>
+        </view>
+      </view>
       <button class="ink-button secondary" @click="startAI">人机对战</button>
       <text v-if="error" class="error">{{ error }}</text>
     </view>
@@ -20,6 +37,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { createCloudRoomClient, requestWechatProfile } from '@/interaction'
+import { DEFAULT_SPROUTS, MAX_SPROUTS, MIN_SPROUTS } from '@/app/composables/aiGameQuery'
 import { usePlayerStore } from '@/app/stores/player'
 import { useSessionStore } from '@/app/stores/session'
 
@@ -27,6 +45,8 @@ const roomClient = createCloudRoomClient()
 const roomId = ref('')
 const loading = ref(false)
 const error = ref('')
+const sprouts = ref(DEFAULT_SPROUTS)
+const firstMove = ref<'me' | 'ai'>('me')
 const playerStore = usePlayerStore()
 const sessionStore = useSessionStore()
 
@@ -50,9 +70,17 @@ async function goJoinRoom() {
   })
 }
 
+function decreaseSprouts() {
+  sprouts.value = Math.max(MIN_SPROUTS, sprouts.value - 1)
+}
+
+function increaseSprouts() {
+  sprouts.value = Math.min(MAX_SPROUTS, sprouts.value + 1)
+}
+
 function startAI() {
-  sessionStore.startLocalAiGame('black')
-  uni.navigateTo({ url: '/pages/game/index?mode=ai' })
+  const side = firstMove.value === 'me' ? 'black' : 'white'
+  uni.navigateTo({ url: `/pages/game/index?mode=ai&side=${side}&sprouts=${sprouts.value}` })
 }
 
 async function ensureProfile() {
@@ -130,6 +158,79 @@ async function runOnlineAction(action: () => Promise<void>) {
 .secondary {
   border-color: #2f5d8c;
   color: #2f5d8c;
+}
+
+.ai-options {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  padding: 22rpx 24rpx;
+  border: 2rpx dashed #dfcfad;
+  border-radius: 18rpx;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.option-label {
+  color: #65727f;
+  font-size: 26rpx;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.step-btn {
+  width: 56rpx;
+  height: 56rpx;
+  padding: 0;
+  border: 2rpx solid #dfcfad;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #1f2933;
+  font-size: 32rpx;
+  line-height: 52rpx;
+  text-align: center;
+}
+
+.step-btn[disabled] {
+  color: #c4b594;
+}
+
+.step-btn::after {
+  border: none;
+}
+
+.step-value {
+  min-width: 48rpx;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.seg {
+  display: flex;
+  border: 2rpx solid #dfcfad;
+  border-radius: 18rpx;
+  overflow: hidden;
+}
+
+.seg-item {
+  padding: 12rpx 28rpx;
+  font-size: 26rpx;
+  color: #65727f;
+  background: #fffaf0;
+}
+
+.seg-item.active {
+  background: #1f2933;
+  color: #fffaf0;
 }
 
 .error {

@@ -23,12 +23,12 @@ describe('intersection and collision utilities', () => {
     expect(crossing).not.toBeNull()
   })
 
-  test('detects stroke contact with unrelated nodes', () => {
-    const hit = polylineTouchesNode(
-      [{ x: 0, y: 0 }, { x: 10, y: 0 }],
-      { id: 'n3', position: { x: 5, y: 1 }, degree: 0 },
-      []
-    )
-    expect(hit).toBe(true)
+  test('uses zero-width contact semantics for unrelated nodes', () => {
+    const line = [{ x: 0, y: 0 }, { x: 10, y: 0 }]
+    const exactHit = polylineTouchesNode(line, { id: 'n3', position: { x: 5, y: 0 }, degree: 0 }, [])
+    const nearMiss = polylineTouchesNode(line, { id: 'n4', position: { x: 5, y: 1e-12 }, degree: 0 }, [])
+
+    expect(exactHit).toBe(true)
+    expect(nearMiss).toBe(false)
   })
 })

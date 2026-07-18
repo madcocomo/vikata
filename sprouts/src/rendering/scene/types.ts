@@ -1,10 +1,10 @@
 import type { GameNode, Point } from '@/rules'
+import type { CameraState } from '../camera/types'
 
-export interface BoardSceneStroke {
+export interface BoardSceneEdge {
   id: string
   polyline: Point[]
   color: string
-  width: number
 }
 
 export interface BoardSceneAnimation {
@@ -16,18 +16,16 @@ export interface BoardSceneAnimation {
 
 export interface BoardSceneNode extends Pick<GameNode, 'id' | 'position' | 'degree'> {
   remainingDegree: number
-  showEndpointClearance: boolean
 }
 
 export interface BoardScene {
-  width: number
-  height: number
   moveNo: number
   nodes: BoardSceneNode[]
-  strokes: BoardSceneStroke[]
+  edges: BoardSceneEdge[]
   aiAnimation: BoardSceneAnimation | null
 }
 
 export interface BuildBoardSceneOptions {
   aiAnimation?: Partial<BoardSceneAnimation>
+  camera?: CameraState
 }

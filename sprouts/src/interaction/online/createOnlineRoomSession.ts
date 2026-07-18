@@ -1,7 +1,7 @@
 import { type MoveDraft, type PlayerSide, type ValidationResult } from '@/rules'
 import type { GameSession, SessionAiAnimation, SessionPhase, SessionSnapshot, SubmitDraftResult } from '../contracts/session'
 import type { RoomDocument } from '../contracts/online'
-import { OnlineRoomClientError, type OnlineRoomClient } from './cloudRoomClient'
+import { assertSupportedRoom, OnlineRoomClientError, type OnlineRoomClient } from './cloudRoomClient'
 
 export interface CreateOnlineRoomSessionOptions {
   client: OnlineRoomClient
@@ -10,6 +10,7 @@ export interface CreateOnlineRoomSessionOptions {
 }
 
 export function createOnlineRoomSession(options: CreateOnlineRoomSessionOptions): GameSession {
+  assertSupportedRoom(options.room)
   const listeners = new Set<(snapshot: SessionSnapshot) => void>()
   let room = options.room
   let disposed = false
@@ -42,6 +43,9 @@ export function createOnlineRoomSession(options: CreateOnlineRoomSessionOptions)
     async restart() {
       commit(createSnapshot(room, options.playerSide))
     },
+    async retry() {
+      commit(createSnapshot(room, options.playerSide))
+    },
     dispose() {
       disposed = true
       stopWatching?.()
@@ -67,6 +71,7 @@ function createSnapshot(room: RoomDocument, playerSide: PlayerSide): SessionSnap
     state: room.gameState,
     lastValidation: null,
     errorMessage: '',
+    recoverable: false,
     aiAnimation: emptyAnimation()
   }
 }

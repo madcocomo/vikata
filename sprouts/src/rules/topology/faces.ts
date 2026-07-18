@@ -1,303 +1,152 @@
-import { BOARD_HEIGHT, BOARD_WIDTH } from '../constants'
-import type { Point } from '../models'
-import type { EmbeddedGraph, EmbeddedSegment, RegionPartition, SegmentRegionIds } from './types'
+import { pointToSegmentDistance } from '../geometry/math'
+import { orientation, pointOnSegment } from '../geometry/predicates'
+import type { GameState, Point } from '../models'
+import type { BoundaryWalk, EmbeddedGraph, EmbeddedSegment, VectorAnalysis, VectorFace, VectorHalfEdge } from './types'
 
-interface HalfEdgeRef {
-  segmentId: string
-  angle: number
-}
-
-interface VertexSectorInfo {
-  sectorIds: string[]
-  sides: Record<string, { left?: string, right?: string }>
-  samples: Record<string, Point>
-}
-
-export function deriveRegionPartition(graph: EmbeddedGraph): RegionPartition {
+export function deriveVectorAnalysis(state: GameState, graph: EmbeddedGraph): VectorAnalysis {
   const halfEdges = buildHalfEdges(graph)
-  const vertexInfo = buildVertexSectorInfo(graph, halfEdges)
-  const adjacency = buildSectorAdjacency(vertexInfo, graph)
-  const fragmentIds = assignRegionIds(adjacency)
-  const fragmentSideIds = buildSegmentRegionIds(graph, vertexInfo, fragmentIds)
-  const sectorRegionIds = drawableComponentCount(graph) > 1
-    ? mergeDisconnectedFragments(graph, vertexInfo, fragmentIds, fragmentSideIds)
-    : fragmentIds
-  return {
-    regionIds: unique(Object.values(sectorRegionIds)),
-    segmentRegionIds: buildSegmentRegionIds(graph, vertexInfo, sectorRegionIds),
-    vertexRegionIds: buildVertexRegionIds(vertexInfo, sectorRegionIds)
-  }
+  linkHalfEdges(graph, halfEdges)
+  const boundaryWalks = walkBoundaries(graph, halfEdges)
+  assignFaces(graph, halfEdges, boundaryWalks)
+  const faces = buildFaces(boundaryWalks)
+  return { graph, halfEdges, boundaryWalks, faces, nodeFaceIds: locateNodeFaces(state, graph, halfEdges, boundaryWalks) }
 }
 
 function buildHalfEdges(graph: EmbeddedGraph) {
-  const byVertex: Record<string, HalfEdgeRef[]> = {}
-  Object.keys(graph.vertices).forEach((vertexId) => { byVertex[vertexId] = [] })
+  const halfEdges: Record<string, VectorHalfEdge> = {}
   graph.segments.forEach((segment) => {
-    byVertex[segment.fromVertexId].push({ segmentId: segment.id, angle: edgeAngle(segment.from, segment.to) })
-    byVertex[segment.toVertexId].push({ segmentId: segment.id, angle: edgeAngle(segment.to, segment.from) })
+    const forwardId = `${segment.id}:forward`
+    const reverseId = `${segment.id}:reverse`
+    halfEdges[forwardId] = createHalfEdge(forwardId, segment, segment.fromVertexId, segment.toVertexId, reverseId)
+    halfEdges[reverseId] = createHalfEdge(reverseId, segment, segment.toVertexId, segment.fromVertexId, forwardId)
+    graph.vertices[segment.fromVertexId].outgoingHalfEdgeIds.push(forwardId)
+    graph.vertices[segment.toVertexId].outgoingHalfEdgeIds.push(reverseId)
   })
-  Object.values(byVertex).forEach((halfEdges) => halfEdges.sort((left, right) => left.angle - right.angle))
-  return byVertex
+  return halfEdges
 }
 
-function buildVertexSectorInfo(graph: EmbeddedGraph, halfEdges: Record<string, HalfEdgeRef[]>) {
-  return Object.fromEntries(Object.entries(halfEdges).map(([vertexId, refs]) => [vertexId, createVertexSectorInfo(graph.vertices[vertexId].point, vertexId, refs)]))
+function createHalfEdge(id: string, segment: EmbeddedSegment, fromVertexId: string, toVertexId: string, twinId: string): VectorHalfEdge {
+  return { id, segmentId: segment.id, fromVertexId, toVertexId, twinId, nextId: '', boundaryWalkId: '', faceId: '' }
 }
 
-function createVertexSectorInfo(point: Point, vertexId: string, halfEdges: HalfEdgeRef[]): VertexSectorInfo {
-  if (!halfEdges.length) return { sectorIds: [], sides: {}, samples: {} }
-  const sectors = halfEdges.map((_, index) => maybeCreateSector(point, vertexId, halfEdges, index))
-  const resolved = sectors.filter((sector): sector is { id: string, sample: Point } => Boolean(sector))
-  const sides = Object.fromEntries(halfEdges.map((halfEdge, index) => [halfEdge.segmentId, halfEdges.length === 1
-    ? { left: sectors[0]?.id, right: sectors[0]?.id }
-    : { left: sectors[index]?.id, right: sectors[(index + halfEdges.length - 1) % halfEdges.length]?.id }
-  ]))
-  const samples = Object.fromEntries(resolved.map((sector) => [sector.id, sector.sample]))
-  return { sectorIds: resolved.map((sector) => sector.id), sides, samples }
-}
-
-function maybeCreateSector(point: Point, vertexId: string, halfEdges: HalfEdgeRef[], index: number) {
-  const start = halfEdges[index].angle
-  const end = nextAngle(start, halfEdges[(index + 1) % halfEdges.length]?.angle ?? start + Math.PI * 2)
-  const sample = samplePoint(point, start + (end - start) / 2)
-  return isInsideBoard(sample) ? { id: `sector:${vertexId}:${index}`, sample } : undefined
-}
-
-function buildSectorAdjacency(vertexInfo: Record<string, VertexSectorInfo>, graph: EmbeddedGraph) {
-  const adjacency = new Map<string, Set<string>>()
-  Object.values(vertexInfo).flatMap((info) => info.sectorIds).forEach((sectorId) => adjacency.set(sectorId, new Set()))
-  graph.segments.forEach((segment) => {
-    const from = vertexInfo[segment.fromVertexId].sides[segment.id]
-    const to = vertexInfo[segment.toVertexId].sides[segment.id]
-    connect(adjacency, from?.left, to?.right)
-    connect(adjacency, from?.right, to?.left)
-  })
-  return adjacency
-}
-
-function drawableComponentCount(graph: EmbeddedGraph) {
-  const adjacency = new Map<string, Set<string>>()
-  graph.segments.filter((segment) => segment.kind !== 'boundary').forEach((segment) => {
-    connectVertices(adjacency, segment.fromVertexId, segment.toVertexId)
-  })
-  let count = 0
-  const visited = new Set<string>()
-  for (const vertexId of adjacency.keys()) {
-    if (visited.has(vertexId)) continue
-    count += 1
-    visitVertices(vertexId, adjacency, visited)
-  }
-  return count
-}
-
-function connectVertices(adjacency: Map<string, Set<string>>, left: string, right: string) {
-  if (!adjacency.has(left)) adjacency.set(left, new Set())
-  if (!adjacency.has(right)) adjacency.set(right, new Set())
-  adjacency.get(left)!.add(right)
-  adjacency.get(right)!.add(left)
-}
-
-function visitVertices(start: string, adjacency: Map<string, Set<string>>, visited: Set<string>) {
-  const stack = [start]
-  while (stack.length) {
-    const current = stack.pop()!
-    if (visited.has(current)) continue
-    visited.add(current)
-    adjacency.get(current)?.forEach((next) => { if (!visited.has(next)) stack.push(next) })
-  }
-}
-
-function connect(adjacency: Map<string, Set<string>>, left?: string, right?: string) {
-  if (!left || !right) return
-  adjacency.get(left)?.add(right)
-  adjacency.get(right)?.add(left)
-}
-
-function assignRegionIds(adjacency: Map<string, Set<string>>) {
-  const sectorRegionIds: Record<string, string> = {}
-  let index = 0
-  for (const sectorId of adjacency.keys()) {
-    if (sectorRegionIds[sectorId]) continue
-    index += 1
-    const regionId = `fragment:${index}`
-    const queue = [sectorId]
-    while (queue.length) {
-      const current = queue.pop()!
-      if (sectorRegionIds[current]) continue
-      sectorRegionIds[current] = regionId
-      adjacency.get(current)?.forEach((next) => { if (!sectorRegionIds[next]) queue.push(next) })
-    }
-  }
-  return sectorRegionIds
-}
-
-function mergeDisconnectedFragments(
-  graph: EmbeddedGraph,
-  vertexInfo: Record<string, VertexSectorInfo>,
-  fragmentIds: Record<string, string>,
-  fragmentSideIds: Record<string, SegmentRegionIds>
-) {
-  const parent = new Map(unique(Object.values(fragmentIds)).map((fragmentId) => [fragmentId, fragmentId]))
-  const samples = fragmentSamples(vertexInfo, fragmentIds)
-  for (const [fragmentId, sample] of Object.entries(samples)) {
-    const located = locateRegionAtPoint(sample, graph, fragmentSideIds)
-    if (located) union(parent, fragmentId, located)
-  }
-  return collapseRegionIds(fragmentIds, parent)
-}
-
-function fragmentSamples(vertexInfo: Record<string, VertexSectorInfo>, fragmentIds: Record<string, string>) {
-  const samples: Record<string, Point> = {}
-  Object.values(vertexInfo).forEach((info) => {
-    Object.entries(info.samples).forEach(([sectorId, sample]) => {
-      const fragmentId = fragmentIds[sectorId]
-      if (!samples[fragmentId]) samples[fragmentId] = sample
+function linkHalfEdges(graph: EmbeddedGraph, halfEdges: Record<string, VectorHalfEdge>) {
+  Object.values(graph.vertices).forEach((vertex) => {
+    vertex.outgoingHalfEdgeIds.sort((leftId, rightId) => {
+      const angleDelta = edgeAngle(graph, halfEdges[leftId]) - edgeAngle(graph, halfEdges[rightId])
+      return angleDelta || leftId.localeCompare(rightId)
     })
   })
-  return samples
+  Object.values(halfEdges).forEach((halfEdge) => {
+    const outgoing = graph.vertices[halfEdge.toVertexId].outgoingHalfEdgeIds
+    const twinIndex = outgoing.indexOf(halfEdge.twinId)
+    halfEdge.nextId = outgoing[(twinIndex - 1 + outgoing.length) % outgoing.length]
+  })
 }
 
-function locateRegionAtPoint(point: Point, graph: EmbeddedGraph, segmentRegionIds: Record<string, SegmentRegionIds>) {
-  const probe = chooseProbePoint(point, graph.segments)
-  const boundary = boundarySegmentAtY(graph, probe.y)
-  if (!boundary) return undefined
-  let current = regionAtPoint(boundary, segmentRegionIds, { x: 1, y: probe.y })
-  const crossings = rayCrossings(probe, graph.segments.filter((segment) => segment.kind !== 'boundary'))
-  for (const crossing of crossings) current = transitionRegion(current, crossing.segment, segmentRegionIds, crossing.x, probe.y)
-  return current
+function edgeAngle(graph: EmbeddedGraph, halfEdge: VectorHalfEdge) {
+  const from = graph.vertices[halfEdge.fromVertexId].point
+  const to = graph.vertices[halfEdge.toVertexId].point
+  return Math.atan2(to.y - from.y, to.x - from.x)
 }
 
-function chooseProbePoint(point: Point, segments: EmbeddedSegment[]) {
-  const offsets = [0, 0.001, -0.001, 0.01, -0.01, 0.1, -0.1]
-  const y = offsets.map((offset) => point.y + offset).find((candidate) => isGenericRayY(candidate, segments)) ?? point.y
-  return { x: point.x, y }
-}
-
-function isGenericRayY(y: number, segments: EmbeddedSegment[]) {
-  return y > 0.001 && y < BOARD_HEIGHT - 0.001 && !segments.some((segment) => touchesRayY(segment, y))
-}
-
-function touchesRayY(segment: EmbeddedSegment, y: number) {
-  return almostEqual(segment.from.y, y) || almostEqual(segment.to.y, y) || (almostEqual(segment.from.y, segment.to.y) && almostEqual(segment.from.y, y))
-}
-
-function boundarySegmentAtY(graph: EmbeddedGraph, y: number) {
-  for (const segmentId of graph.boundary.left) {
-    const segment = graph.segments.find((candidate) => candidate.id === segmentId)
-    if (segment && between(y, segment.from.y, segment.to.y)) return segment
+function walkBoundaries(graph: EmbeddedGraph, halfEdges: Record<string, VectorHalfEdge>) {
+  const walks: BoundaryWalk[] = []
+  const visited = new Set<string>()
+  for (const start of Object.values(halfEdges)) {
+    if (visited.has(start.id)) continue
+    const ids: string[] = []
+    let current = start
+    while (!visited.has(current.id)) {
+      visited.add(current.id)
+      ids.push(current.id)
+      current = halfEdges[current.nextId]
+    }
+    const id = `walk:${walks.length + 1}`
+    const points = ids.map((halfEdgeId) => ({ ...graph.vertices[halfEdges[halfEdgeId].fromVertexId].point }))
+    ids.forEach((halfEdgeId) => { halfEdges[halfEdgeId].boundaryWalkId = id })
+    walks.push({ id, halfEdgeIds: ids, points, signedArea: signedArea(points), faceId: '' })
   }
-  return undefined
+  return walks
 }
 
-function rayCrossings(point: Point, segments: EmbeddedSegment[]) {
-  return segments
-    .map((segment) => crossingX(segment, point.y, point.x))
-    .filter((value): value is { segment: EmbeddedSegment, x: number } => value !== null)
-    .sort((left, right) => left.x - right.x)
+function assignFaces(graph: EmbeddedGraph, halfEdges: Record<string, VectorHalfEdge>, walks: BoundaryWalk[]) {
+  const bounded = walks.filter((walk) => walk.signedArea > 0)
+  bounded.forEach((walk, index) => { walk.faceId = `face:${index + 1}` })
+  walks.filter((walk) => walk.signedArea <= 0).forEach((walk) => {
+    const sample = leftSample(graph, halfEdges[walk.halfEdgeIds[0]])
+    walk.faceId = smallestContainingWalk(sample, bounded)?.faceId ?? 'face:unbounded'
+  })
+  walks.forEach((walk) => walk.halfEdgeIds.forEach((halfEdgeId) => { halfEdges[halfEdgeId].faceId = walk.faceId }))
 }
 
-function crossingX(segment: EmbeddedSegment, y: number, maxX: number) {
-  if (almostEqual(segment.from.y, segment.to.y)) return null
-  const minY = Math.min(segment.from.y, segment.to.y)
-  const maxY = Math.max(segment.from.y, segment.to.y)
-  if (!(y > minY && y < maxY)) return null
-  const x = segment.from.x + ((y - segment.from.y) * (segment.to.x - segment.from.x)) / (segment.to.y - segment.from.y)
-  return x > 0.001 && x < maxX - 0.001 ? { segment, x } : null
-}
-
-function transitionRegion(
-  current: string | undefined,
-  segment: EmbeddedSegment,
-  segmentRegionIds: Record<string, SegmentRegionIds>,
-  x: number,
-  y: number
-) {
-  const before = regionAtPoint(segment, segmentRegionIds, { x: x - 0.0005, y })
-  const after = regionAtPoint(segment, segmentRegionIds, { x: x + 0.0005, y })
-  if (current === before) return after
-  if (current === after) return before
-  if (before === after) return current ?? before
-  return after ?? before ?? current
-}
-
-function regionAtPoint(segment: EmbeddedSegment, segmentRegionIds: Record<string, SegmentRegionIds>, point: Point) {
-  const side = sideOfSegment(segment, point)
-  return segmentRegionIds[segment.id]?.[side]
-}
-
-function buildSegmentRegionIds(graph: EmbeddedGraph, vertexInfo: Record<string, VertexSectorInfo>, sectorRegionIds: Record<string, string>) {
-  return Object.fromEntries(graph.segments.map((segment) => {
-    const from = vertexInfo[segment.fromVertexId].sides[segment.id]
-    const to = vertexInfo[segment.toVertexId].sides[segment.id]
-    return [segment.id, {
-      left: pickRegionId(from?.left, to?.right, sectorRegionIds),
-      right: pickRegionId(from?.right, to?.left, sectorRegionIds)
-    } satisfies SegmentRegionIds]
+function buildFaces(walks: BoundaryWalk[]): VectorFace[] {
+  const faceIds = ['face:unbounded', ...walks.filter((walk) => walk.signedArea > 0).map((walk) => walk.faceId)]
+  return [...new Set(faceIds)].map((id) => ({
+    id,
+    unbounded: id === 'face:unbounded',
+    boundaryWalkIds: walks.filter((walk) => walk.faceId === id).map((walk) => walk.id)
   }))
 }
 
-function buildVertexRegionIds(vertexInfo: Record<string, VertexSectorInfo>, sectorRegionIds: Record<string, string>) {
-  return Object.fromEntries(Object.entries(vertexInfo).map(([vertexId, info]) => [vertexId, unique(info.sectorIds.map((sectorId) => sectorRegionIds[sectorId]))]))
+function locateNodeFaces(state: GameState, graph: EmbeddedGraph, halfEdges: Record<string, VectorHalfEdge>, walks: BoundaryWalk[]) {
+  const bounded = walks.filter((walk) => walk.signedArea > 0)
+  return Object.fromEntries(state.nodes.map((node) => {
+    const vertex = graph.vertices[graph.nodeVertexIds[node.id]]
+    const incident = unique(vertex.outgoingHalfEdgeIds.map((id) => halfEdges[id].faceId))
+    if (incident.length > 0) return [node.id, incident]
+    return [node.id, [smallestContainingWalk(node.position, bounded)?.faceId ?? 'face:unbounded']]
+  }))
 }
 
-function pickRegionId(first: string | undefined, second: string | undefined, sectorRegionIds: Record<string, string>) {
-  if (first) return sectorRegionIds[first]
-  if (second) return sectorRegionIds[second]
-  return undefined
+export function locateFaceAtPoint(analysis: VectorAnalysis, point: Point): string {
+  const bounded = analysis.boundaryWalks.filter((walk) => walk.signedArea > 0)
+  return smallestContainingWalk(point, bounded)?.faceId ?? 'face:unbounded'
 }
 
-function collapseRegionIds(fragmentIds: Record<string, string>, parent: Map<string, string>) {
-  const rootIds = unique(Object.values(fragmentIds).map((fragmentId) => find(parent, fragmentId)))
-  const canonical = new Map(rootIds.map((rootId, index) => [rootId, `region:${index + 1}`]))
-  return Object.fromEntries(Object.entries(fragmentIds).map(([sectorId, fragmentId]) => [sectorId, canonical.get(find(parent, fragmentId))!]))
+function smallestContainingWalk(point: Point, walks: BoundaryWalk[]) {
+  return walks
+    .filter((walk) => pointInPolygon(point, walk.points))
+    .sort((left, right) => Math.abs(left.signedArea) - Math.abs(right.signedArea))[0]
 }
 
-function union(parent: Map<string, string>, left: string, right: string) {
-  const leftRoot = find(parent, left)
-  const rightRoot = find(parent, right)
-  if (leftRoot !== rightRoot) parent.set(rightRoot, leftRoot)
+function pointInPolygon(point: Point, polygon: Point[]) {
+  let winding = 0
+  for (let index = 0; index < polygon.length; index++) {
+    const start = polygon[index]
+    const end = polygon[(index + 1) % polygon.length]
+    if (pointOnSegment(point, start, end)) return true
+    if (start.y <= point.y && end.y > point.y && orientation(start, end, point) > 0) winding += 1
+    if (start.y > point.y && end.y <= point.y && orientation(start, end, point) < 0) winding -= 1
+  }
+  return winding !== 0
 }
 
-function find(parent: Map<string, string>, value: string): string {
-  const next = parent.get(value) ?? value
-  if (next === value) return value
-  const root = find(parent, next)
-  parent.set(value, root)
-  return root
+function leftSample(graph: EmbeddedGraph, halfEdge: VectorHalfEdge): Point {
+  const from = graph.vertices[halfEdge.fromVertexId].point
+  const to = graph.vertices[halfEdge.toVertexId].point
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const length = Math.hypot(dx, dy)
+  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  const otherDistance = graph.segments
+    .filter((segment) => segment.id !== halfEdge.segmentId)
+    .reduce((closest, segment) => Math.min(closest, pointToSegmentDistance(middle, segment.from, segment.to)), Number.POSITIVE_INFINITY)
+  const offset = Math.min(length * 1e-5, Number.isFinite(otherDistance) ? otherDistance / 4 : length * 1e-5)
+  return { x: middle.x - (dy / length) * offset, y: middle.y + (dx / length) * offset }
 }
 
-function samplePoint(point: Point, angle: number) {
-  return { x: point.x + Math.cos(angle), y: point.y - Math.sin(angle) }
+function signedArea(points: Point[]) {
+  if (points.length < 3) return 0
+  const origin = points[0]
+  let doubledArea = 0
+  for (let index = 1; index < points.length - 1; index++) {
+    const left = points[index]
+    const right = points[index + 1]
+    doubledArea += (left.x - origin.x) * (right.y - origin.y) - (left.y - origin.y) * (right.x - origin.x)
+  }
+  return doubledArea / 2
 }
 
-function edgeAngle(from: Point, to: Point) {
-  const angle = Math.atan2(-(to.y - from.y), to.x - from.x)
-  return angle >= 0 ? angle : angle + Math.PI * 2
-}
-
-function nextAngle(start: number, end: number) {
-  return end > start ? end : end + Math.PI * 2
-}
-
-function sideOfSegment(segment: EmbeddedSegment, point: Point): 'left' | 'right' {
-  const cross = (segment.to.x - segment.from.x) * (point.y - segment.from.y) - (segment.to.y - segment.from.y) * (point.x - segment.from.x)
-  return cross < 0 ? 'left' : 'right'
-}
-
-function isInsideBoard(point: Point) {
-  return point.x > 0.001 && point.x < BOARD_WIDTH - 0.001 && point.y > 0.001 && point.y < BOARD_HEIGHT - 0.001
-}
-
-function between(value: number, a: number, b: number) {
-  const min = Math.min(a, b)
-  const max = Math.max(a, b)
-  return value > min && value < max
-}
-
-function almostEqual(left: number, right: number) {
-  return Math.abs(left - right) <= 0.0001
-}
-
-function unique(values: (string | undefined)[]) {
-  return [...new Set(values.filter((value): value is string => Boolean(value)))]
+function unique(values: string[]) {
+  return [...new Set(values.filter(Boolean))]
 }

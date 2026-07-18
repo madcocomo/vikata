@@ -1,45 +1,26 @@
 import { describe, expect, test } from 'vitest'
-import { outerBoundaryReachableDraft, outerBoundaryReachableState } from '../fixtures/gameStates'
 
-describe('rules public contract', () => {
-  test('exposes a stable facade for create, validate, apply, and availability queries', async () => {
+describe('rules V2 public contract', () => {
+  test('exposes create, validate, split apply, and face availability', async () => {
     const rules = (await import('@/rules')) as Record<string, any>
-
-    expect(rules.createInitialGameState).toBeTypeOf('function')
-    expect(rules.sproutsRules).toBeTypeOf('object')
-    if (typeof rules.createInitialGameState !== 'function' || typeof rules.sproutsRules !== 'object' || rules.sproutsRules === null) return
-
     const state = rules.createInitialGameState()
     const [from, to] = state.nodes
     const draft = {
       fromNodeId: from.id,
       toNodeId: to.id,
-      polyline: [from.position, { x: 375, y: 260 }, to.position],
-      sproutPoint: { x: 375, y: 260 }
+      polyline: [from.position, { x: 0, y: -180 }, to.position],
+      sprout: { segmentIndex: 0, t: 0.5 }
     }
 
+    expect(state.schemaVersion).toBe(2)
+    expect(state).toHaveProperty('edges')
+    expect(state).not.toHaveProperty('strokes')
     expect(rules.sproutsRules.validateMoveDraft(state, draft)).toEqual({ ok: true })
 
-    const next = rules.sproutsRules.finishTurnOrDetectWinner(
-      rules.sproutsRules.applyMove(state, draft, { id: 'm1', now: 1 })
-    )
-
-    expect(next.moveNo).toBe(1)
+    const next = rules.sproutsRules.finishTurnOrDetectWinner(rules.sproutsRules.applyMove(state, draft, { id: 'm1', now: 1 }))
+    expect(next.edges).toHaveLength(2)
     expect(next.currentTurn).toBe('white')
-    expect(next.nodes).toHaveLength(4)
     expect(rules.sproutsRules.hasLegalMove(next).available).toBe(true)
-  })
-
-  test('treats outer-boundary reachability as legal availability through the public facade', async () => {
-    const rules = (await import('@/rules')) as Record<string, any>
-    expect(rules.sproutsRules).toBeTypeOf('object')
-    if (typeof rules.sproutsRules !== 'object' || rules.sproutsRules === null) return
-
-    const state = outerBoundaryReachableState()
-    const draft = outerBoundaryReachableDraft()
-
-    expect(rules.sproutsRules.validateMoveDraft(state, draft)).toEqual({ ok: true })
-    expect(rules.sproutsRules.hasLegalMove(state).available).toBe(true)
-    expect(rules.sproutsRules.finishTurnOrDetectWinner(state).status).toBe('playing')
+    expect(rules.sproutsRules.enumerateConnectablePairs(next)[0]).toEqual(expect.objectContaining({ faceId: expect.any(String) }))
   })
 })

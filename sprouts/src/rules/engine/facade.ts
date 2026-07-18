@@ -1,10 +1,10 @@
 import { createInitialGameState } from '../initialState'
+import type { GameNode, GameState, MoveDraft } from '../models'
 import { applyMove, type ApplyMoveOptions } from './applyMove'
-import { buildCandidateDrafts, enumerateEndpointPairs, findLegalMove, hasLegalMove } from './availability'
+import { enumerateConnectablePairs, hasLegalMove } from './availability'
 import { canUseEndpoints, endpointDegreeDelta, remainingDegree } from './degree'
 import { finishTurnOrDetectWinner } from './result'
 import { validateMoveDraft } from './validation'
-import type { GameNode, GameState, MoveDraft } from '../models'
 
 export const sproutsRules = {
   createInitialGameState,
@@ -14,9 +14,7 @@ export const sproutsRules = {
   validateMoveDraft,
   applyMove,
   hasLegalMove,
-  findLegalMove,
-  enumerateEndpointPairs,
-  buildCandidateDrafts,
+  enumerateConnectablePairs,
   finishTurnOrDetectWinner
 }
 

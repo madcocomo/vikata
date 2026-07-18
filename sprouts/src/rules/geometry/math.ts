@@ -1,4 +1,4 @@
-import { BOARD_HEIGHT, BOARD_WIDTH } from '../constants'
+import { MAX_ABS_COORDINATE } from '../constants'
 import type { Point } from '../models'
 
 export function distance(a: Point, b: Point): number {
@@ -26,18 +26,14 @@ export function cross(a: Point, b: Point, c: Point): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
-export function pointsAlmostEqual(a: Point, b: Point, tolerance = 1.5): boolean {
-  return distance(a, b) <= tolerance
+export function isSafePoint(point: Point): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y)
+    && Math.abs(point.x) <= MAX_ABS_COORDINATE && Math.abs(point.y) <= MAX_ABS_COORDINATE
 }
 
-export function isPointInBounds(point: Point): boolean {
-  return point.x >= 0 && point.y >= 0 && point.x <= BOARD_WIDTH && point.y <= BOARD_HEIGHT
-}
-
-export function segmentBoundsOverlap(a: Point, b: Point, c: Point, d: Point, tolerance = 0): boolean {
-  const minAx = Math.min(a.x, b.x) - tolerance
-  const maxAx = Math.max(a.x, b.x) + tolerance
-  const minAy = Math.min(a.y, b.y) - tolerance
-  const maxAy = Math.max(a.y, b.y) + tolerance
-  return Math.max(c.x, d.x) >= minAx && Math.min(c.x, d.x) <= maxAx && Math.max(c.y, d.y) >= minAy && Math.min(c.y, d.y) <= maxAy
+export function segmentBoundsOverlap(a: Point, b: Point, c: Point, d: Point): boolean {
+  return Math.max(c.x, d.x) >= Math.min(a.x, b.x)
+    && Math.min(c.x, d.x) <= Math.max(a.x, b.x)
+    && Math.max(c.y, d.y) >= Math.min(a.y, b.y)
+    && Math.min(c.y, d.y) <= Math.max(a.y, b.y)
 }

@@ -1,6 +1,6 @@
 import type { GameState, MoveDraft, PlayerSide, Point, ValidationResult } from '@/rules'
 
-export type SessionPhase = 'player-turn' | 'opponent-turn' | 'ended'
+export type SessionPhase = 'player-turn' | 'opponent-turn' | 'recoverable-error' | 'ended'
 
 export interface SessionAiAnimation {
   active: boolean
@@ -16,6 +16,7 @@ export interface SessionSnapshot {
   state: GameState
   lastValidation: ValidationResult | null
   errorMessage: string
+  recoverable: boolean
   aiAnimation: SessionAiAnimation
 }
 
@@ -30,5 +31,6 @@ export interface GameSession {
   subscribe(listener: (snapshot: SessionSnapshot) => void): () => void
   submitDraft(draft: MoveDraft): Promise<SubmitDraftResult>
   restart(): void | Promise<void>
+  retry(): void | Promise<void>
   dispose(): void
 }

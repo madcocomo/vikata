@@ -1,5 +1,5 @@
 import { createInitialGameState } from '../../../src/rules'
-import type { PlayerProfile, RoomDocument } from '../../../src/interaction/contracts'
+import { ROOM_SCHEMA_VERSION, type PlayerProfile, type RoomDocument } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 
 export interface CreateRoomInput {
@@ -17,7 +17,7 @@ export function createRoomDocument(openid: string, profile: Omit<PlayerProfile, 
   const now = Date.now()
   const roomId = createRoomId(now)
   const black = { ...profile, openid, side: 'black' as const, ready: false }
-  return { roomId, status: 'waiting', mode: 'online', players: { black }, currentTurn: 'black', moveNo: 0, gameState: createInitialGameState(), winner: null, updatedAt: now, expiresAt: now + 1000 * 60 * 60 * 12 }
+  return { schemaVersion: ROOM_SCHEMA_VERSION, roomId, status: 'waiting', mode: 'online', players: { black }, currentTurn: 'black', moveNo: 0, gameState: createInitialGameState(), winner: null, updatedAt: now, expiresAt: now + 1000 * 60 * 60 * 12 }
 }
 
 function createRoomId(seed: number): string {

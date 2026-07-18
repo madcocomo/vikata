@@ -76,6 +76,22 @@ describe('heuristic AI', () => {
     }
   })
 
+  test('does not stall on the minimized seeded synthesis mismatch', () => {
+    let state: GameState = freshState()
+    let seed = 5
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+
+    for (let turn = 0; turn < 12 && state.status === 'playing'; turn++) {
+      const draft = selectAIMove(state, { rng })
+      expect(draft, `AI stalled with a legal move at turn ${turn}`).not.toBeNull()
+      if (!draft) break
+      state = finishTurnOrDetectWinner(applyMove(state, draft, { id: `seed-5-${turn}`, now: turn }))
+    }
+  })
+
   test('immediate winning move scores above a neutral opening move', () => {
     const winning = scoreAIMove(finalPairState(), finalPairWinningDraft())
     const neutral = scoreAIMove(freshState(), generateAICandidates(freshState())[0].draft)

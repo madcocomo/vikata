@@ -18,11 +18,12 @@ export const useSessionStore = defineStore('app-session', () => {
   const errorMessage = computed(() => snapshot.value?.errorMessage ?? '')
   const aiAnimation = computed<SessionAiAnimation>(() => snapshot.value?.aiAnimation ?? emptyAnimation())
   const aiMoving = computed(() => aiAnimation.value.active)
+  const recoverable = computed(() => snapshot.value?.recoverable ?? false)
 
-  function startLocalAiGame(humanSide: PlayerSide = 'black') {
+  function startLocalAiGame(humanSide: PlayerSide = 'black', initialSprouts?: number) {
     room.value = null
     roomPlayerSide.value = null
-    bindSession(createLocalAiSession({ humanSide }))
+    bindSession(createLocalAiSession({ humanSide, initialSprouts }))
   }
 
   function startOnlineRoomSession() {
@@ -37,6 +38,10 @@ export const useSessionStore = defineStore('app-session', () => {
 
   async function restart() {
     await activeSession.value?.restart()
+  }
+
+  async function retry() {
+    await activeSession.value?.retry()
   }
 
   function setRoomContext(nextRoom: RoomDocument | null, playerSide: PlayerSide | null = roomPlayerSide.value) {
@@ -89,10 +94,12 @@ export const useSessionStore = defineStore('app-session', () => {
     errorMessage,
     aiAnimation,
     aiMoving,
+    recoverable,
     startLocalAiGame,
     startOnlineRoomSession,
     submitDraft,
     restart,
+    retry,
     setRoomContext,
     clearSession,
     clearAll

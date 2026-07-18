@@ -3,10 +3,12 @@ import { createInitialGameState } from '@/rules'
 import { SUBMIT_MOVE_FAILURE_REASONS, createRoomSharePath, parseRoomId } from '@/interaction'
 import type { RoomDocument } from '@/interaction/contracts'
 import { handleSubmitMove, type SubmitMoveRepository } from '../../cloudfunctions/src/submitMove/index'
+import { createRoomDocument } from '../../cloudfunctions/src/createRoom/index'
 
 function createRoom(): RoomDocument {
   const gameState = createInitialGameState()
   return {
+    schemaVersion: 2,
     roomId: 'room-1',
     status: 'playing',
     mode: 'online',
@@ -37,6 +39,13 @@ function fakeRepository(room: RoomDocument): SubmitMoveRepository {
 }
 
 describe('online protocol contract', () => {
+  test('creates only room/game state V2 and publishes a stable mismatch reason', () => {
+    const room = createRoomDocument('owner', { nickName: 'Owner', avatarUrl: '', ready: false })
+    expect(room.schemaVersion).toBe(2)
+    expect(room.gameState.schemaVersion).toBe(2)
+    expect(SUBMIT_MOVE_FAILURE_REASONS).toContain('UNSUPPORTED_STATE_VERSION')
+  })
+
   test('share-path helpers round-trip the room id', () => {
     const path = createRoomSharePath('ROOM42')
     expect(path).toContain('ROOM42')
@@ -54,7 +63,7 @@ describe('online protocol contract', () => {
           fromNodeId: room.gameState.nodes[0].id,
           toNodeId: room.gameState.nodes[1].id,
           polyline: [room.gameState.nodes[0].position, { x: 375, y: 260 }, room.gameState.nodes[1].position],
-          sproutPoint: { x: 375, y: 260 }
+          sprout: { segmentIndex: 0, t: 1 }
         }
       },
       repo,

@@ -7,6 +7,7 @@ import { legalOpeningDraft } from '../fixtures/gameStates'
 function createRoom(): RoomDocument {
   const gameState = createInitialGameState()
   return {
+    schemaVersion: 2,
     roomId: 'room-1',
     status: 'playing',
     mode: 'online',
@@ -54,6 +55,13 @@ describe('submitMove cloud function handler', () => {
 
     if (result.ok) throw new Error('expected rejection')
     expect(result.reason).toBe('STALE_MOVE')
+  })
+
+  test('rejects V1 rooms before authoritative validation', async () => {
+    const room = { ...createRoom(), schemaVersion: 1, gameState: { ...createInitialGameState(), schemaVersion: 1 } } as any
+    const result = await handleSubmitMove({ roomId: room.roomId, moveNo: 0, draft: legalOpeningDraft() }, fakeRepository(room), { openid: 'black-openid', now: 100 })
+    if (result.ok) throw new Error('expected rejection')
+    expect(result.reason).toBe('UNSUPPORTED_STATE_VERSION')
   })
 
   test('rejects invalid drafts with validation reason', async () => {

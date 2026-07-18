@@ -1,5 +1,5 @@
 import { applyMove, finishTurnOrDetectWinner, validateMoveDraft, type MoveDraft, type PlayerSide } from '../../../src/rules'
-import type { RoomDocument, SubmitMoveReason } from '../../../src/interaction/contracts'
+import { isSupportedRoomDocument, type RoomDocument, type SubmitMoveReason } from '../../../src/interaction/contracts'
 import { getCloudContext } from '../_shared/context'
 import { createRoomRepository } from '../_shared/roomRepository'
 
@@ -22,6 +22,7 @@ export interface SubmitMoveRepository {
 export async function handleSubmitMove(input: SubmitMoveInput, repo: SubmitMoveRepository, context: SubmitMoveContext) {
   const room = await repo.getRoom(input.roomId)
   if (!room) return fail('ROOM_NOT_FOUND')
+  if (!isSupportedRoomDocument(room)) return fail('UNSUPPORTED_STATE_VERSION')
   if (room.status !== 'playing') return fail('ROOM_NOT_PLAYING')
   if (room.moveNo !== input.moveNo || room.gameState.moveNo !== input.moveNo) return fail('STALE_MOVE')
   const side = sideForOpenid(room, context.openid)

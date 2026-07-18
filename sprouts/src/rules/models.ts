@@ -6,6 +6,11 @@ export interface Point {
   y: number
 }
 
+export interface PathLocation {
+  segmentIndex: number
+  t: number
+}
+
 export interface GameNode {
   id: string
   position: Point
@@ -13,20 +18,20 @@ export interface GameNode {
   createdByMoveId?: string
 }
 
-export interface GameStroke {
+export interface VectorEdge {
   id: string
   fromNodeId: string
   toNodeId: string
-  sproutNodeId: string
   polyline: Point[]
   createdByMoveId: string
+  createdBySide?: PlayerSide
 }
 
 export interface MoveDraft {
   fromNodeId: string
   toNodeId: string
   polyline: Point[]
-  sproutPoint: Point
+  sprout: PathLocation
 }
 
 export interface Move extends MoveDraft {
@@ -38,8 +43,9 @@ export interface Move extends MoveDraft {
 }
 
 export interface GameState {
+  schemaVersion: 2
   nodes: GameNode[]
-  strokes: GameStroke[]
+  edges: VectorEdge[]
   currentTurn: PlayerSide
   moveNo: number
   status: GameStatus
@@ -48,13 +54,14 @@ export interface GameState {
 }
 
 export type ValidationReason =
+  | 'UNSUPPORTED_STATE_VERSION'
   | 'INVALID_ENDPOINT'
   | 'DEGREE_LIMIT'
   | 'LINE_INTERSECTION'
   | 'TOUCHES_NODE'
   | 'INVALID_SPROUT_POSITION'
   | 'NO_PATH'
-  | 'OUT_OF_BOUNDS'
+  | 'INVALID_COORDINATE'
 
 export interface ValidationResult {
   ok: boolean
@@ -62,16 +69,22 @@ export interface ValidationResult {
   message?: string
 }
 
+export interface ConnectablePair {
+  fromNodeId: string
+  toNodeId: string
+  faceId: string
+}
+
 export interface LegalMoveCandidate {
   draft: MoveDraft
   path: Point[]
   fromNodeId: string
   toNodeId: string
+  faceId: string
 }
 
 export interface AvailabilityResult {
   available: boolean
-  candidate?: LegalMoveCandidate
   checkedPairs: number
 }
 

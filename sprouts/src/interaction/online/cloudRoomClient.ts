@@ -1,5 +1,5 @@
 import type { MoveDraft } from '@/rules'
-import type { PlayerProfile, RoomDocument } from '../contracts/online'
+import { isSupportedRoomDocument, type PlayerProfile, type RoomDocument } from '../contracts/online'
 import { initCloudBase } from './cloudInit'
 
 export interface OnlineRoomClient {
@@ -54,7 +54,12 @@ export function watchRoom(roomId: string, onChange: (room: RoomDocument) => void
   const watcher = wx.cloud?.database().collection('rooms').doc(roomId).watch({
     onChange: (snapshot: { docs: RoomDocument[] }) => {
       const [room] = snapshot.docs
-      if (room) onChange(room)
+      if (!room) return
+      if (!isSupportedRoomDocument(room)) {
+        console.error(new OnlineRoomClientError('UNSUPPORTED_STATE_VERSION', 'UNSUPPORTED_STATE_VERSION'))
+        return
+      }
+      onChange(room)
     },
     onError: (error: unknown) => console.error('room watch failed', error)
   })
@@ -65,7 +70,12 @@ async function callRoomFunction(name: string, data: unknown): Promise<{ room: Ro
   initCloudBase()
   const result = await callFunction<CloudResult<RoomDocument>>(name, data)
   if (!result.ok) throw new OnlineRoomClientError(result.reason ?? `${name} failed`, result.reason)
+  assertSupportedRoom(result.room)
   return { room: result.room }
+}
+
+export function assertSupportedRoom(room: unknown): asserts room is RoomDocument {
+  if (!isSupportedRoomDocument(room)) throw new OnlineRoomClientError('UNSUPPORTED_STATE_VERSION', 'UNSUPPORTED_STATE_VERSION')
 }
 
 function callFunction<T>(name: string, data: unknown): Promise<T> {

@@ -1,4 +1,5 @@
-import { applyMove, createInitialGameState, finishTurnOrDetectWinner, otherSide, validateMoveDraft, type GameState, type MoveDraft, type PlayerSide, type ValidationResult } from '@/rules'
+import { recordSproutsDebug } from '@/debug/sproutsDebug'
+import { analyzeVectorState, applyMove, createInitialGameState, enumerateConnectablePairs, finishTurnOrDetectWinner, hasLegalMove, otherSide, pointAtPathLocation, remainingDegree, validateMoveDraft, type GameState, type MoveDraft, type PlayerSide, type ValidationResult } from '@/rules'
 import type { GameSession, SessionAiAnimation, SessionPhase, SessionSnapshot, SubmitDraftResult } from '../contracts/session'
 import { applyAIMoveDraft, resolveAIMoveDraft } from '../ai/driver'
 import type { SelectAIOptions } from '../ai/selectMove'
@@ -6,6 +7,7 @@ import type { SelectAIOptions } from '../ai/selectMove'
 export interface CreateLocalAiSessionOptions extends SelectAIOptions {
   humanSide?: PlayerSide
   aiMoveDurationMs?: number
+  initialSprouts?: number
 }
 
 export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}): GameSession {
@@ -15,7 +17,7 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
   const aiMoveDurationMs = options.aiMoveDurationMs ?? 600
   let disposed = false
   let animationTimer: ReturnType<typeof setTimeout> | null = null
-  let snapshot = createSnapshot(createInitialGameState(), humanSide)
+  let snapshot = createSnapshot(createInitialGameState(options.initialSprouts), humanSide)
 
   if (humanSide === 'white') void playAiTurn()
 
@@ -32,8 +34,14 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
       if (snapshot.state.currentTurn !== humanSide) return rejectDraft('INVALID_ENDPOINT', '还没轮到你')
 
       const validation = validateMoveDraft(snapshot.state, draft)
+      recordSproutsDebug('move-validation', {
+        mode: 'local-ai',
+        state: snapshot.state,
+        draft,
+        validation
+      })
       if (!validation.ok) {
-        commit({ ...snapshot, lastValidation: validation, errorMessage: validation.message ?? '这条线不合法', aiAnimation: createEmptyAnimation() })
+        commit({ ...snapshot, lastValidation: validation, errorMessage: validation.message ?? '这条线不合法', recoverable: false, aiAnimation: createEmptyAnimation() })
         return { accepted: false, validation, snapshot }
       }
 
@@ -44,6 +52,7 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
         phase: resolvePhase(nextState, humanSide),
         lastValidation: validation,
         errorMessage: '',
+        recoverable: false,
         aiAnimation: createEmptyAnimation()
       })
 
@@ -52,8 +61,14 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
     },
     async restart() {
       clearAnimationTimer()
-      commit(createSnapshot(createInitialGameState(), humanSide))
+      commit(createSnapshot(createInitialGameState(options.initialSprouts), humanSide))
       if (humanSide === 'white') await playAiTurn()
+    },
+    async retry() {
+      assertActive(disposed)
+      if (snapshot.phase !== 'recoverable-error') return
+      commit({ ...snapshot, phase: 'opponent-turn', recoverable: false, errorMessage: '' })
+      await playAiTurn()
     },
     dispose() {
       disposed = true
@@ -66,14 +81,15 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
     const resolved = resolveAIMoveDraft(snapshot.state, options)
     if (resolved.status === 'no-move') {
       const state = finishTurnOrDetectWinner(snapshot.state)
-      commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', aiAnimation: createEmptyAnimation() })
+      commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', recoverable: false, aiAnimation: createEmptyAnimation() })
       return
     }
     if (resolved.status === 'synthesis-failed') {
       commit({
         ...snapshot,
-        phase: resolvePhase(snapshot.state, humanSide),
+        phase: 'recoverable-error',
         errorMessage: 'AI 无法为当前可行动作生成代表性走法',
+        recoverable: true,
         aiAnimation: createEmptyAnimation()
       })
       return
@@ -82,7 +98,7 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
     await animateAIMove(resolved.draft)
     if (disposed) return
     const state = applyAIMoveDraft(snapshot.state, resolved.draft)
-    commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', aiAnimation: createEmptyAnimation() })
+    commit({ ...snapshot, state, phase: resolvePhase(state, humanSide), errorMessage: '', recoverable: false, aiAnimation: createEmptyAnimation() })
   }
 
   async function animateAIMove(draft: MoveDraft) {
@@ -121,9 +137,31 @@ export function createLocalAiSession(options: CreateLocalAiSessionOptions = {}):
 
   function commit(next: SessionSnapshot) {
     if (disposed) return
+    const wasEnded = snapshot.state.status === 'ended'
     snapshot = cloneSnapshot(next)
+    if (!wasEnded && snapshot.state.status === 'ended') recordGameEnd(snapshot.state)
     listeners.forEach((listener) => {
       listener(snapshot)
+    })
+  }
+
+  function recordGameEnd(state: GameState) {
+    const analysis = analyzeVectorState(state)
+    recordSproutsDebug('game-ended', {
+      mode: 'local-ai',
+      state,
+      winner: state.winner,
+      availability: hasLegalMove(state),
+      connectablePairs: enumerateConnectablePairs(state),
+      nodeFaceIds: analysis.nodeFaceIds,
+      liveNodes: state.nodes
+        .filter((node) => remainingDegree(node) > 0)
+        .map((node) => ({
+          id: node.id,
+          position: node.position,
+          degree: node.degree,
+          faces: analysis.nodeFaceIds[node.id] ?? []
+        }))
     })
   }
 
@@ -142,6 +180,7 @@ function createSnapshot(state: GameState, humanSide: PlayerSide): SessionSnapsho
     state,
     lastValidation: null,
     errorMessage: '',
+    recoverable: false,
     aiAnimation: createEmptyAnimation()
   }
 }
@@ -150,7 +189,7 @@ function createAiAnimation(draft: MoveDraft): SessionAiAnimation {
   return {
     active: true,
     polyline: draft.polyline.map((point) => ({ ...point })),
-    sproutPoint: { ...draft.sproutPoint },
+    sproutPoint: pointAtPathLocation(draft.polyline, draft.sprout),
     progress: 0
   }
 }

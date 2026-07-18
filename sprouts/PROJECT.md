@@ -1,50 +1,53 @@
 # Sprouts 项目
 
 ## 项目标识
-**项目名称**: Sprouts（芽点游戏）  
-**类型**: 两人纸笔博弈游戏 / 微信小程序  
-**状态**: v1 实现中
 
-## 游戏介绍
-Sprouts 是由 John H. Conway 与 Michael S. Paterson 在 20 世纪 60 年代于剑桥大学发明的两人纸笔博弈。玩法简单但包含丰富的拓扑/图论性质。
+- **名称**：Sprouts（芽点游戏）
+- **技术栈**：uni-app、Vue 3、TypeScript、Pinia、Vitest、CloudBase
+- **当前状态**：GameState V2 无边界矢量实现
 
-## v1 产品范围
-- 固定 3 个初始点。
-- 普通制：无法行动者判负，最后一步者胜。
-- 首页入口：好友对战、加入房间、人机对战。
-- Canvas 自由手绘连线，端点吸附，非法原因提示，当前线重画/失败重试。
-- 本地人机对战：启发式 AI 只提交通过规则引擎校验的走法。
-- 在线房间：CloudBase 房间文档、云函数创建/加入/开始/提交走法、房间 watch 同步。
+## 产品范围
 
-## 架构摘要
+- 固定三个初始理想点，普通制。
+- 本地人机与 CloudBase 好友房间共用规则内核和 `GameSession`。
+- Canvas 空闲平移/缩放/适应全部；画线期间 Camera 锁定。
+- 屏幕空间软排斥实时可见，预览折线与提交折线一致。
+- V1 房间不迁移，统一拒绝为 `UNSUPPORTED_STATE_VERSION`。
+
+## 当前架构
 
 ```text
-uni-app 页面/组件
-  home / room / game / BoardCanvas
-        │
-        ▼
-Pinia stores + services
-  localGameService / cloudRoomService / authService
-        │
-        ▼
-共享纯规则核心 src/core
-  models / geometry / rules / availability / ai
-        │
-        ▼
-CloudBase 云函数
-  createRoom / joinRoom / startGame / submitMove / cleanupRooms
+src/app             页面与 Pinia 装配
+  ↓ public entrypoints
+src/rendering       Camera、world scene、Canvas、输入辅助
+src/interaction     GameSession、AI driver、在线协议/client
+  ↓
+src/rules           V2 状态、稳健几何、faces、availability、routing
+  ↑
+cloudfunctions      服务端权威校验、应用走法、终局与版本守卫
 ```
 
-关键原则：
-- 页面只处理展示和交互；规则集中在 `src/core`。
-- 客户端校验用于交互体验，在线模式以云函数 `submitMove` 的服务端校验为准。
-- `rooms` 文档是在线对战单一权威状态。
-- appid、CloudBase envId、密钥均不得硬编码提交。
+长期依赖边界：
 
-## 开发与验证
+- `rules` 是纯 TypeScript，不依赖 Vue、Pinia、uni、wx 或 CloudBase。
+- `rendering` 只依赖 `@/rules` 公共入口；Camera 和屏幕常量只存在于该层。
+- `interaction` 不依赖 rendering；AI 使用共享 face analysis 和权威校验。
+- `app` 只通过 `@/rules`、`@/rendering`、`@/interaction` 公共入口装配。
+- 云函数只消费 rules 与 interaction contracts。
+
+## V2 权威不变量
+
+1. `GameState.schemaVersion === 2`，状态包含理想节点和零宽 `VectorEdge`，不包含棋盘边界、Camera、显示宽度或派生 topology。
+2. 每步以 `PathLocation(segmentIndex, t)` 定位新芽点，并拆成两条边；不存在并行保存的旧 `strokes`。
+3. 相交、接触、共线和点在线上使用 `robust-predicates` 包装的零宽语义，不使用视觉净空。
+4. face analysis 从不可变状态派生并以 `WeakMap<GameState, VectorAnalysis>` 缓存。
+5. availability 只回答共享 face 的端点对；路线合成失败不是“无合法走法”。
+6. AI 路线必须通过 `validateMoveDraft()`；异常进入 `recoverable-error` 并可重试。
+7. Room 与 GameState 都是 V2；客户端和云函数在深层处理前执行版本守卫。
+
+## 验证
 
 ```bash
-npm install
 npm test
 npm run typecheck
 npm run build:cloud
@@ -52,16 +55,8 @@ npm run build:mp-weixin
 npm run verify
 ```
 
-长时间运行开发构建时使用 tmux，例如：
+细分脚本：`test:architecture`、`test:contracts`、`test:integration`。长时间命令必须在项目命名的 tmux session 中运行。
 
-```bash
-tmux new-session -d -s pi-sprouts-dev "cd /Users/wuke/code/vikata/sprouts && zsh -c 'source \"$HOME/.zshrc\" && npm run dev:mp-weixin'"
-```
+## 本地配置安全
 
-## 关键文档
-- `README.md` - 游戏规则、运行验证、CloudBase 配置说明。
-- `docs/superpowers/specs/2026-04-30-sprouts-v1-design.md` - v1 已批准设计规格。
-
----
-
-**重要提醒**: 这是 vikata 目录下的独立项目，与其他子目录完全无关。不要读取或复用其他子项目内容。
+`src/manifest.json` 的 appid 与 `src/interaction/online/cloudInit.ts` 的 envId 仅供本地联调，禁止暂存或提交。项目与 `vikata/` 下其他子目录完全隔离。

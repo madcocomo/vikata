@@ -9,6 +9,7 @@ interface SessionLike {
   subscribe(listener: (snapshot: SnapshotLike) => void): () => void
   submitDraft(draft: unknown): Promise<{ accepted: boolean; validation: { ok: boolean } }>
   restart(): void | Promise<void>
+  retry(): void | Promise<void>
   dispose(): void
 }
 
@@ -23,6 +24,7 @@ export async function runGameSessionContract(
 ) {
   const session = createSession()
   const initial = session.getSnapshot()
+  expect(session.retry).toBeTypeOf('function')
   expect(initial.state.moveNo).toBe(0)
 
   const seenMoveNos: number[] = []

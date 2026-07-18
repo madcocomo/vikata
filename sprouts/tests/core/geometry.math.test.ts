@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { distance, isPointInBounds, pointToSegmentDistance } from '@/rules'
+import { distance, isSafePoint, pointToSegmentDistance } from '@/rules'
 
 describe('geometry math primitives', () => {
   test('measures Euclidean distance', () => {
@@ -11,8 +11,8 @@ describe('geometry math primitives', () => {
     expect(pointToSegmentDistance({ x: 13, y: 4 }, { x: 0, y: 0 }, { x: 10, y: 0 })).toBeCloseTo(5)
   })
 
-  test('checks logical board bounds', () => {
-    expect(isPointInBounds({ x: 1, y: 1 })).toBe(true)
-    expect(isPointInBounds({ x: -1, y: 1 })).toBe(false)
+  test('accepts safe unbounded coordinates and rejects non-finite input', () => {
+    expect(isSafePoint({ x: -1e12, y: 1e12 })).toBe(true)
+    expect(isSafePoint({ x: Number.POSITIVE_INFINITY, y: 0 })).toBe(false)
   })
 })

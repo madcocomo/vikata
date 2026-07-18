@@ -13,11 +13,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { SIDE_NAME } from '@/rendering/constants'
 import type { PlayerSide } from '@/rules'
 
 const props = defineProps<{ visible: boolean; winner: PlayerSide | null }>()
 defineEmits<{ restart: []; home: [] }>()
-const winnerText = computed(() => props.winner ? `${props.winner === 'black' ? '黑方' : '白方'}获胜` : '游戏结束')
+const winnerText = computed(() => props.winner ? `${SIDE_NAME[props.winner]}获胜` : '游戏结束')
 </script>
 
 <style scoped lang="scss">
